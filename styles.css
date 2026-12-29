@@ -110,3 +110,5 @@ dialog{overflow-x:hidden}dialog form{max-width:100%}input[type=date]{-webkit-app
 .hero .pet{width:200px;aspect-ratio:1;margin:-26px -14px -4px auto}.login button.pet{width:min(100%,330px);aspect-ratio:1;align-self:center;justify-self:center;padding:0}
 .esc{background:#1e585b}.esc.mal{background:#f0a90f}.esc .pet{width:calc(100% + 32px);margin:4px -16px 0;aspect-ratio:4/3;border-radius:0;overflow:hidden}.esc .pet img{-webkit-mask:linear-gradient(#0000,#000 9%);mask:linear-gradient(#0000,#000 9%)}
 #splash{background:#930015;gap:6px}#splash .pet{width:min(92vw,420px);aspect-ratio:1;-webkit-mask:linear-gradient(90deg,#0000,#000 11% 89%,#0000),linear-gradient(#0000,#000 5% 94%,#0000);-webkit-mask-composite:source-in;mask:linear-gradient(90deg,#0000,#000 11% 89%,#0000) intersect,linear-gradient(#0000,#000 5% 94%,#0000)}
+
+.hero .dia{display:inline-block;margin-top:8px;font-weight:600;font-size:16px}.seg.tres{grid-template-columns:repeat(3,1fr)}.wa{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:12px;border-radius:12px;background:#0b6b66;color:#fff;font-weight:600;text-decoration:none}
