@@ -306,7 +306,7 @@ ${fijos()}${cuotas()}
 ${G.url() && !demo ? `<div class="set row"><div>Tu hoja de Google<small>${S.bad ? `${S.bad} filas no tienen fecha o monto válido y no se cuentan` : 'Aquí se guardan todos tus datos'}</small></div><a href="${G.url()}" target="_blank" rel="noopener">Abrir</a></div>` : ''}
 ${alone ? '' : `<div class="set"><div class="row"><div>Tenerla como app<small>${prompt ? 'Queda con su ícono en tu pantalla de inicio' : ios ? 'En Safari, toca Compartir y luego «Agregar a inicio»' : 'En el menú del navegador, elige «Instalar app» o «Agregar a pantalla de inicio»'}</small></div>${prompt ? '<button class="lnk" data-a="install">Instalar</button>' : ''}</div></div>`}
 <div class="set row"><div>${demo ? 'Estás en el ejemplo' : 'Tu cuenta'}<small>${demo ? 'Nada se guarda' : esc(email)}</small></div><button class="lnk" data-a="out">${demo ? 'Salir del ejemplo' : 'Cerrar sesión'}</button></div>
-<p class="mut" style="padding-top:14px">Versión 14. Imágenes hechas con IA en Canva.</p>
+<p class="mut" style="padding-top:14px">Versión 15. Imágenes hechas con IA en Canva.</p>
 <p style="padding-top:16px"><a class="lnk" href="privacidad.html">Privacidad</a></p></div>`,
 };
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -369,11 +369,12 @@ const tono = c => HUE[S.cats.filter(x => x.t === c.t).findIndex(x => x.id === c.
 const elegida = () => { D.querySelectorAll('#fc [aria-label]').forEach(b => b.setAttribute('aria-pressed', b.dataset.fc === F.cat)); const c = S.cats.find(c => c.id === F.cat); D.querySelector('form>.main').textContent = c ? `Guardar en ${c.n}` : 'Guardar'; };
 function pick() {
   $('#ft').innerHTML = [['gasto', 'Gasto'], ['ingreso', 'Ingreso']].map(([t, n]) => `<button type="button" data-ft="${t}" aria-pressed="${F.tipo === t}">${n}</button>`).join('');
-const fc = $('#fc'), cs = S.cats.filter(c => c.t === F.tipo && (!c.off || c.id === F.r?.cat));
+let fc = $('#fc'); const cs = S.cats.filter(c => c.t === F.tipo && (!c.off || c.id === F.r?.cat));
   if (fc.dataset.t !== F.tipo) {
     // Empieza en la que más usas. Si un registro viejo tiene una categoría que ya no existe, no elige por ti.
     if (!cs.some(c => c.id === F.cat)) { const u = {}; all().forEach(r => { if (r.tipo === F.tipo) u[r.cat] = (u[r.cat] || 0) + 1; }); F.cat = F.r?.tipo === F.tipo ? '' : cs.slice().sort((a, b) => (u[b.id] || 0) - (u[a.id] || 0))[0]?.id || ''; }
-    fc.dataset.t = F.tipo; fc.innerHTML = cs.map(c => `<button type="button" data-fc="${esc(c.id)}" aria-label="${esc(c.n)}"><span class="rc" style="--h:${tono(c)}">${CATI(c)}<b>${esc(c.n)}</b></span></button>`).join(''); rueda(fc, F.cat, { cae: 5, giro: 5, cb: v => { F.cat = v; elegida(); draft(); } });
+    // Elemento nuevo: así los avisos de la ruleta anterior no siguen vivos y no cambian la categoría.
+    const nu = fc.cloneNode(false); fc.replaceWith(nu); fc = nu; fc.dataset.t = F.tipo; fc.innerHTML = cs.map(c => `<button type="button" data-fc="${esc(c.id)}" aria-label="${esc(c.n)}"><span class="rc" style="--h:${tono(c)}">${CATI(c)}<b>${esc(c.n)}</b></span></button>`).join(''); rueda(fc, F.cat, { cae: 5, giro: 5, cb: v => { F.cat = v; elegida(); draft(); } });
   } elegida();
   const ms = S.meds.filter(m => !m.off || m.n === F.med); if (F.med && !ms.some(m => m.n === F.med)) ms.push({ n: F.med });
   $('#fpl').textContent = F.tipo === 'gasto' ? '¿Cómo lo pagaste?' : '¿Cómo lo recibiste?';
