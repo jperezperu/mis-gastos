@@ -173,7 +173,7 @@ const cuentas = () => {
 // Dan la vuelta completa: hay copias a ambos lados y, cuando se queda quieta, vuelve sin que se note a las del medio.
 const RU = new WeakMap, calma = matchMedia('(prefers-reduced-motion:reduce)');
 function rueda(e, id, { cae, giro, cb, min = 30 }) {
-  const o = [...e.children], n = o.length; if (!n) return; const k = n < 2 ? 1 : Math.max(3, Math.ceil(min / n) | 1), mid = (k - 1) / 2 * n;
+  const o = [...e.children], n = o.length; if (!n) return; if (PC.matches && n > 1) flechas(e); const k = n < 2 ? 1 : Math.max(3, Math.ceil(min / n) | 1), mid = (k - 1) / 2 * n;
   const otra = () => o.map(b => { const c = b.cloneNode(true); c.removeAttribute('aria-label'); c.removeAttribute('aria-pressed'); c.setAttribute('aria-hidden', 'true'); return c; });
   for (let i = 0; i < (k - 1) / 2; i++) { e.prepend(...otra()); e.append(...otra()); }
   const l = [...e.children], ids = o.map(b => b.dataset.cta ?? b.dataset.fc ?? b.dataset.met), R = { goal: null }, idOf = i => ids[(i % n + n) % n]; let paso, cur, last = Math.max(0, ids.indexOf(id)), toca = false, t = 0, f = 0;
@@ -190,6 +190,18 @@ function rueda(e, id, { cae, giro, cb, min = 30 }) {
   e.addEventListener('scroll', () => { quieta(); f ||= requestAnimationFrame(() => { f = 0; if (!e.isConnected) return; pinta(); const v = idOf(cur); if (v === last || R.goal != null && v !== R.goal) return; last = v; SND.play('tic'); cb(v); }); }, { passive: true });
   e.addEventListener('pointerdown', () => R.goal = null); e.addEventListener('touchstart', () => { toca = true; R.goal = null; }, { passive: true }); for (const x of ['touchend', 'touchcancel']) e.addEventListener(x, () => { toca = false; quieta(); }, { passive: true });
   e.addEventListener('keydown', x => { const d = { ArrowLeft: -1, ArrowRight: 1 }[x.key]; if (d && l[cur + d]) { x.preventDefault(); ve(cur + d); } }); RU.set(e, R);
+  // Con el mouse se arrastra, y las flechas de los lados la giran.
+  let m0 = null; R.paso = d => ve(cur + d);
+  e.addEventListener('dragstart', x => x.preventDefault());
+  e.addEventListener('pointerdown', x => { if (x.pointerType === 'mouse' && !x.button) { m0 = { x: x.clientX, s: e.scrollLeft, id: x.pointerId, on: false }; } });
+  e.addEventListener('pointermove', x => { if (!m0) return; const d = x.clientX - m0.x; if (!m0.on) { if (Math.abs(d) < 6) return; m0.on = toca = true; e.classList.add('arr'); e.setPointerCapture(m0.id); } e.scrollLeft = m0.s - d; });
+  const suelta = () => { const m = m0; m0 = null; if (!m?.on) return; toca = false; const c = Math.round(e.scrollLeft / paso); ve(c); setTimeout(() => e.classList.remove('arr'), 350); quieta(); };
+  e.addEventListener('pointerup', suelta); e.addEventListener('pointercancel', suelta);
+  e.addEventListener('click', x => { if (e.classList.contains('arr')) { x.stopPropagation(); x.preventDefault(); } }, true);
+}
+function flechas(e) {
+  if (e.parentElement.classList.contains('rw')) return; const w = document.createElement('div'); w.className = 'rw'; e.replaceWith(w); w.append(e);
+  for (const [d, t] of [[-1, 'Anterior'], [1, 'Siguiente']]) { const b = document.createElement('button'); b.type = 'button'; b.className = 'fl'; b.setAttribute('aria-label', t); b.textContent = d < 0 ? '←' : '→'; b.onclick = x => { x.stopPropagation(); RU.get(w.querySelector('.rul'))?.paso(d); }; w.append(b); }
 }
 let rue = null;
 const puntos = () => { const c = S.meds.length && [...document.querySelectorAll('#rul>[aria-label]')].findIndex(b => b.dataset.cta === rue); document.querySelectorAll('.pts i').forEach((p, n) => p.classList.toggle('on', n === c)); };
@@ -260,19 +272,22 @@ async function addCards(b) {
   busy = true; b.disabled = true;
   try { if (demo) S.meds = l; else await online(() => G.saveMeds(l, {})); askC.clear(); render(); SND.play('listo'); toast('Listo. Ahora pon qué día se paga cada una'); meds(); } catch (e) { fail(e); } finally { busy = false; }
 }
+// En pantallas anchas (PC, laptop) el contenido va en columnas. En el celular, col() no agrega nada.
+const PC = matchMedia('(min-width:1000px)'), col = (...c) => PC.matches ? `<div class="cols">${c.map(x => `<div>${x}</div>`).join('')}</div>` : c.join('');
+PC.addEventListener('change', () => { render(); });
 const V = {
   inicio() {
     const r = of(ym), a = sum(r, 'ingreso'), g = sum(r, 'gasto'), n = a - g, l = order(r);
     return `<section class="hero">${mes()}<div class="fig">${n < 0 ? 'Gastaste de más' : 'Te queda este mes'}<b>${esc(money(Math.abs(n)))}</b>${alDia() ? `<span class="dia">${esc(alDia())}</span>` : ''}</div><button class="pet" data-anim="llama" aria-label="Escuchar a la llama"></button><div class="weave"></div></section>
-<div class="pad">${askCards()}${cards().filter(x => x.k <= 5).map(x => `<div class="tc ${x.k < 0 ? 'late' : ''}">${tag(x.m.n)}<span><b>Paga tu tarjeta</b><small>${when(x)}</small></span><button data-card="${esc(x.m.id)}">Ya la pagué</button></div>`).join('')}<div class="duo"><div><small>Ingresos</small><b>${esc(money(a))}</b></div><div><small>Gastos</small><b>${esc(money(g))}</b></div><div><small>Acumulado</small><b>${esc(money(acum(ym)))}</b></div></div>
+<div class="pad">${col(`${askCards()}${cards().filter(x => x.k <= 5).map(x => `<div class="tc ${x.k < 0 ? 'late' : ''}">${tag(x.m.n)}<span><b>Paga tu tarjeta</b><small>${when(x)}</small></span><button data-card="${esc(x.m.id)}">Ya la pagué</button></div>`).join('')}<div class="duo"><div><small>Ingresos</small><b>${esc(money(a))}</b></div><div><small>Gastos</small><b>${esc(money(g))}</b></div><div><small>Acumulado</small><b>${esc(money(acum(ym)))}</b></div></div>
 ${cuentas()}
-<div class="sec row"><h2>Movimientos</h2><button class="lnk" data-v="movs">Ver todos</button></div>${l.slice(0, 6).map(item).join('') || '<p class="mut" style="padding:14px 0">Nada registrado este mes. Toca el Inti para empezar.</p>'}</div>`;
+`, `<div class="sec row"><h2>Movimientos</h2><button class="lnk" data-v="movs">Ver todos</button></div>${l.slice(0, PC.matches ? 10 : 6).map(item).join('') || '<p class="mut" style="padding:14px 0">Nada registrado este mes. Toca el Inti para empezar.</p>'}`)}</div>`;
   },
-  movs: () => `<div class="pad">${mes()}<h2 class="sec" style="margin-top:14px">Movimientos</h2><p class="mut" style="margin-top:4px">Toca uno para editarlo. Deslízalo a la derecha para borrarlo.</p><label>Buscar en ${ym.slice(0, 4)}<input id="q" type="search" value="${esc(q)}" placeholder="Nota, categoría o monto"></label><div id="list">${list()}</div></div>`,
+  movs: () => `<div class="pad">${mes()}<h2 class="sec" style="margin-top:14px">Movimientos</h2><p class="mut" style="margin-top:4px">${PC.matches ? 'Haz clic en uno para editarlo. Arrástralo a la derecha para borrarlo.' : 'Toca uno para editarlo. Deslízalo a la derecha para borrarlo.'}</p><label>Buscar en ${ym.slice(0, 4)}<input id="q" type="search" value="${esc(q)}" placeholder="Nota, categoría o monto"></label><div id="list">${list()}</div></div>`,
   cobrar() {
     const by = {}; order(all()).forEach(r => (people(r) || []).forEach((p, i) => { if (!p.paid) (by[norm(p.n)] ??= { n: p.n, l: [] }).l.push({ r, p, i }); }));
     const tot = l => l.reduce((s, { r, p }) => s + Math.round(p.c * r.tc), 0), g = Object.values(by).sort((a, b) => tot(b.l) - tot(a.l));
-    return `<div class="pad"><h2>Por cobrar</h2>${g.length ? `<p class="mut" style="margin-top:4px">Te deben ${esc(money(owedAll()))} en total. Esto no cuenta como gasto tuyo.</p>` : '<p class="mut" style="margin-top:8px">Nadie te debe nada. Para anotar una cuenta compartida, toca el Inti, elige Gasto y luego «Dividir la cuenta» o «Lo pagué por otra persona».</p>'}
+    return `<div class="pad deb2"><h2>Por cobrar</h2>${g.length ? `<p class="mut" style="margin-top:4px">Te deben ${esc(money(owedAll()))} en total. Esto no cuenta como gasto tuyo.</p>` : '<p class="mut" style="margin-top:8px">Nadie te debe nada. Para anotar una cuenta compartida, toca el Inti, elige Gasto y luego «Dividir la cuenta» o «Lo pagué por otra persona».</p>'}
 ${g.map(({ n, l }) => `<section class="sec"><div class="row"><h2>${esc(n)}</h2><b>${esc(money(tot(l)))}</b></div>${l.map(({ r, p, i }) => `<div class="row deu"><span>${esc(r.nota || cat(r))}<small>${fecha(r)} · ${esc(money(p.c, sym(r)))}</small></span><button data-pay="${i}" data-id="${esc(r.id)}">Ya me pagó</button></div>`).join('')}<a class="wa" target="_blank" rel="noopener" href="${esc(cobrarWa(n, l, tot(l)))}">Cobrar por WhatsApp</a></section>`).join('')}</div>`;
   },
   reporte() {
@@ -282,32 +297,32 @@ ${g.map(({ n, l }) => `<section class="sec"><div class="row"><h2>${esc(n)}</h2><
     const I = sum(of(ym), 'ingreso'), out = sum(of(ym), 'gasto'), mal = I > 0 && out > I;
     const [h, s] = mal ? ['La boa se tragó a tu cuy', `Gastaste ${money(out - I)} más de lo que ganaste.`] : I ? ['Tu cuy come tranquilo', out === I ? 'Gastaste justo lo que ganaste.' : `Te quedan ${money(I - out)} este mes.`] : ['Tu cuy espera su alfalfa', 'Registra tus ingresos del mes para saber cómo vas.'];
     const comp = antes(); const D0 = Math.max(I, out), aro = q ? cs.map(([id, v]) => [hue(id), name(id), v]).concat(I > out ? [['#0b7a75', 'Queda', I - out]] : []) : [], X = I - out; if (q) tipo = 'queda';
-    return `<div class="pad">${mes()}<div class="esc ${mal ? 'mal' : ''}"><b>${h}</b><small>${esc(s)}</small><button class="pet" data-anim="${mal ? 'boa' : I ? 'cuy' : 'cuye'}" aria-label="${mal ? 'Una boa que se tragó un cuy. Escuchar' : I ? 'Un cuy comiendo alfalfa. Escuchar' : 'Un cuy esperando su alfalfa. Escuchar'}"></button></div><div class="seg tres" style="margin-top:20px">${[['gasto', 'Gastos'], ['ingreso', 'Ingresos'], ['queda', 'Queda']].map(([t, n]) => `<button data-t="${t}" aria-pressed="${q ? t === 'queda' : t === tipo}">${n}</button>`).join('')}</div>
+    return `<div class="pad rep">${mes()}${col(`<div class="esc ${mal ? 'mal' : ''}"><b>${h}</b><small>${esc(s)}</small><button class="pet" data-anim="${mal ? 'boa' : I ? 'cuy' : 'cuye'}" aria-label="${mal ? 'Una boa que se tragó un cuy. Escuchar' : I ? 'Un cuy comiendo alfalfa. Escuchar' : 'Un cuy esperando su alfalfa. Escuchar'}"></button></div>`, `<div class="seg tres" style="margin-top:20px">${[['gasto', 'Gastos'], ['ingreso', 'Ingresos'], ['queda', 'Queda']].map(([t, n]) => `<button data-t="${t}" aria-pressed="${q ? t === 'queda' : t === tipo}">${n}</button>`).join('')}</div>
 ${q ? `<svg class="donut" viewBox="0 0 200 200" role="img" aria-label="Lo que queda de tus ingresos">${D0 ? aro.map(([h, n, v]) => { const k = v / D0 * C, p = o; o += k; return `<circle cx="100" cy="100" r="80" fill="none" stroke="${h}" stroke-width="${n === 'Queda' ? 24 : 12}" stroke-dasharray="${Math.max(k - (aro.length > 1 ? 2.5 : 0), .8)} ${C}" stroke-dashoffset="${-p}" transform="rotate(-90 100 100)"><title>${esc(n)}: ${esc(money(v))}</title></circle>`; }).join('') : '<circle cx="100" cy="100" r="80" fill="none" stroke="var(--line)" stroke-width="18"/>'}<text x="100" y="92" text-anchor="middle" font-size="12">${X < 0 ? 'Gastaste de más' : 'Te queda'}</text><text x="100" y="116" text-anchor="middle" font-size="22" font-weight="600">${esc(money(Math.abs(X)))}</text></svg>
-<div class="row deu"><span>Ingresos</span><b>${esc(money(I))}</b></div><div class="row deu"><span>Gastos</span><b>${esc(money(-out))}</b></div><div class="row deu"><span><strong>${X < 0 ? 'Gastaste de más' : 'Te queda'}</strong>${I && X > 0 ? `<small>${pct(X, I)} de lo que ganaste</small>` : ''}</span><b>${esc(money(Math.abs(X)))}</b></div><div class="row deu"><span>Acumulado<small>Desde tu primer registro</small></span><b>${esc(money(acum(ym)))}</b></div></div>` : `<svg class="donut" viewBox="0 0 200 200" role="img" aria-label="${tipo === 'gasto' ? 'Gastos' : 'Ingresos'} por categoría">${T ? cs.map(([id, v]) => { const n = v / T * C, p = o; o += n; return `<circle cx="100" cy="100" r="80" fill="none" stroke="${hue(id)}" stroke-width="18" stroke-dasharray="${Math.max(n - (cs.length > 1 ? 2.5 : 0), .8)} ${C}" stroke-dashoffset="${-p}" transform="rotate(-90 100 100)"><title>${esc(name(id))}: ${esc(money(v))}, ${pct(v, T)}</title></circle>`; }).join('') : '<circle cx="100" cy="100" r="80" fill="none" stroke="var(--line)" stroke-width="18"/>'}<text x="100" y="92" text-anchor="middle" font-size="12">Total</text><text x="100" y="116" text-anchor="middle" font-size="22" font-weight="600">${esc(money(T))}</text></svg>
-${cs.length ? comp() : ''}${cs.map(([id, v]) => `<div class="bar"><div class="row"><b><i class="dot" style="background:${hue(id)}"></i>${esc(name(id))}</b><span>${esc(money(v))} · ${pct(v, T)}</span></div><div class="tr"><i style="width:${v / T * 100}%;background:${hue(id)}"></i></div>${comp(id, v)}</div>`).join('') || '<p class="mut">Nada registrado este mes.</p>'}</div>`}`;
+<div class="row deu"><span>Ingresos</span><b>${esc(money(I))}</b></div><div class="row deu"><span>Gastos</span><b>${esc(money(-out))}</b></div><div class="row deu"><span><strong>${X < 0 ? 'Gastaste de más' : 'Te queda'}</strong>${I && X > 0 ? `<small>${pct(X, I)} de lo que ganaste</small>` : ''}</span><b>${esc(money(Math.abs(X)))}</b></div><div class="row deu"><span>Acumulado<small>Desde tu primer registro</small></span><b>${esc(money(acum(ym)))}</b></div>` : `<svg class="donut" viewBox="0 0 200 200" role="img" aria-label="${tipo === 'gasto' ? 'Gastos' : 'Ingresos'} por categoría">${T ? cs.map(([id, v]) => { const n = v / T * C, p = o; o += n; return `<circle cx="100" cy="100" r="80" fill="none" stroke="${hue(id)}" stroke-width="18" stroke-dasharray="${Math.max(n - (cs.length > 1 ? 2.5 : 0), .8)} ${C}" stroke-dashoffset="${-p}" transform="rotate(-90 100 100)"><title>${esc(name(id))}: ${esc(money(v))}, ${pct(v, T)}</title></circle>`; }).join('') : '<circle cx="100" cy="100" r="80" fill="none" stroke="var(--line)" stroke-width="18"/>'}<text x="100" y="92" text-anchor="middle" font-size="12">Total</text><text x="100" y="116" text-anchor="middle" font-size="22" font-weight="600">${esc(money(T))}</text></svg>
+${cs.length ? comp() : ''}${cs.map(([id, v]) => `<div class="bar"><div class="row"><b><i class="dot" style="background:${hue(id)}"></i>${esc(name(id))}</b><span>${esc(money(v))} · ${pct(v, T)}</span></div><div class="tr"><i style="width:${v / T * 100}%;background:${hue(id)}"></i></div>${comp(id, v)}</div>`).join('') || '<p class="mut">Nada registrado este mes.</p>'}`}`)}</div>`;
   },
   plan() {
     const r = of(ym), y = ym.slice(0, 4), bs = S.cats.filter(c => c.t === 'gasto' && c.lim > 0 && !c.off).map(c => ({ c, l: Math.round(c.lim * 100), v: sum(r.filter(x => x.cat === c.id), 'gasto') }));
     let ac = 0; const F = MS.map((n, i) => { const x = of(y + '-' + pad(i + 1)), a = sum(x, 'ingreso'), g = sum(x, 'gasto'); ac += a - g; return { n, m: y + '-' + pad(i + 1), a, g, ac, has: x.length }; }), mx = Math.max(1, ...F.map(f => Math.max(f.a, f.g))), f = F.find(f => f.m === ym);
     const L = bs.reduce((s, b) => s + b.l, 0), U = bs.reduce((s, b) => s + b.v, 0);
-    return `<div class="pad">${metas()}<div style="margin-top:26px">${mes()}</div><div class="row sec" style="margin-top:14px"><h2>Presupuesto</h2><button class="lnk" data-a="cats">Editar límites</button></div>${L ? `<p class="mut">Usaste ${esc(money(U))} de ${esc(money(L))}, el ${pct(U, L)}.</p>` : '<p class="mut">Pon un límite mensual a las categorías que quieras cuidar.</p>'}
+    return `<div class="pad">${metas()}<div style="margin-top:26px">${mes()}</div>${col(`<div class="row sec" style="margin-top:14px"><h2>Presupuesto</h2><button class="lnk" data-a="cats">Editar límites</button></div>${L ? `<p class="mut">Usaste ${esc(money(U))} de ${esc(money(L))}, el ${pct(U, L)}.</p>` : '<p class="mut">Pon un límite mensual a las categorías que quieras cuidar.</p>'}
 ${bs.map(({ c, l, v }) => `<div class="bar ${v > l ? 'over' : ''}"><div class="row"><b>${esc(c.n)}</b><span>${pct(v, l)}</span></div><div class="tr"><i style="width:${Math.min(100, v / l * 100)}%;background:${v > l ? 'var(--acc)' : 'var(--ink)'}"></i></div><small>${esc(money(v))} de ${esc(money(l))}. ${v > l ? 'Te pasaste por ' + esc(money(v - l)) : v === l ? 'Llegaste al límite' : 'Quedan ' + esc(money(l - v))}</small></div>`).join('')}
 ${fijos()}${cuotas()}
-<h2 class="sec">Flujo de caja de ${y}</h2><p style="margin-top:8px">${cap(f.n)}: entró ${esc(money(f.a))}, salió ${esc(money(f.g))}, neto ${esc(money(f.a - f.g))}. Solo en ${y}, hasta ${f.n}: ${esc(money(f.ac))}. Acumulado desde tu primer registro: ${esc(money(acum(ym)))}.</p>
+`, `<h2 class="sec">Flujo de caja de ${y}</h2><p style="margin-top:8px">${cap(f.n)}: entró ${esc(money(f.a))}, salió ${esc(money(f.g))}, neto ${esc(money(f.a - f.g))}. Solo en ${y}, hasta ${f.n}: ${esc(money(f.ac))}. Acumulado desde tu primer registro: ${esc(money(acum(ym)))}.</p>
 <p class="mut" style="margin-top:8px"><i class="dot" style="background:var(--ink)"></i>Entró &nbsp; <i class="dot" style="background:var(--gold)"></i>Salió</p>
 <div class="ch">${F.map(f => `<button data-s="${f.m}" aria-pressed="${f.m === ym}" title="${esc(`${cap(f.n)}: entró ${money(f.a)}, salió ${money(f.g)}`)}" aria-label="${esc(`${f.n}: entró ${money(f.a)}, salió ${money(f.g)}`)}"><i style="height:${f.a / mx * 100}%;background:var(--ink)"></i><i style="height:${f.g / mx * 100}%;background:var(--gold)"></i></button>`).join('')}</div><div class="ml" aria-hidden="true">${F.map(f => `<span>${f.n[0].toUpperCase()}</span>`).join('')}</div>
-<details><summary>Ver tabla por mes</summary><div class="scroll"><table><thead><tr><th>Mes</th><th>Entró</th><th>Salió</th><th>Neto</th><th>Acumulado</th></tr></thead><tbody>${F.filter(f => f.has).map(f => `<tr><td>${cap(f.n.slice(0, 3))}</td>${[f.a, f.g, f.a - f.g, f.ac].map(v => `<td>${esc(money(v))}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details></div>`;
+<details><summary>Ver tabla por mes</summary><div class="scroll"><table><thead><tr><th>Mes</th><th>Entró</th><th>Salió</th><th>Neto</th><th>Acumulado</th></tr></thead><tbody>${F.filter(f => f.has).map(f => `<tr><td>${cap(f.n.slice(0, 3))}</td>${[f.a, f.g, f.a - f.g, f.ac].map(v => `<td>${esc(money(v))}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`)}</div>`;
   },
-  ajustes: () => `<div class="pad"><h2>Ajustes</h2>
+  ajustes: () => `<div class="pad aju"><h2>Ajustes</h2>
 <div class="set row"><div>Categorías y límites<small>Agrega, renombra u oculta</small></div><button class="lnk" data-a="cats">Editar</button></div>
 <div class="set row"><div>Medios de pago y tarjetas<small>${S.meds.filter(m => !m.off).map(m => tag(m.n)).join(', ')}</small>${cards().map(x => `<small>${tag(x.m.n)}: ${when(x).toLowerCase()}</small>`).join('')}</div><button class="lnk" data-a="meds">Editar</button></div>
-<div class="set row"><div>Sonidos<small>${SND.off ? 'Apagados' : 'Encendidos'}</small></div><button class="lnk" data-a="mute">${SND.off ? 'Encender' : 'Apagar'}</button></div>${SND.off ? '' : `<div class="set row"><div>Probar sonido<small>Si no lo oyes, sube el volumen con los botones del celular</small></div><button class="lnk" data-a="prueba">Escuchar</button></div>${'audioSession' in navigator ? `<div class="set row"><div>Con el iPhone en silencio<small>${SND.fuerte ? 'Suena igual. Puede pausar tu música' : 'No suena'}</small></div><button class="lnk" data-a="fuerte">${SND.fuerte ? 'Que no suene' : 'Que suene'}</button></div>` : ''}`}
+<div class="set row"><div>Sonidos<small>${SND.off ? 'Apagados' : 'Encendidos'}</small></div><button class="lnk" data-a="mute">${SND.off ? 'Encender' : 'Apagar'}</button></div>${SND.off ? '' : `<div class="set row"><div>Probar sonido<small>Si no lo oyes, sube el volumen ${PC.matches ? 'de tu PC' : 'con los botones del celular'}</small></div><button class="lnk" data-a="prueba">Escuchar</button></div>${'audioSession' in navigator ? `<div class="set row"><div>Con el iPhone en silencio<small>${SND.fuerte ? 'Suena igual. Puede pausar tu música' : 'No suena'}</small></div><button class="lnk" data-a="fuerte">${SND.fuerte ? 'Que no suene' : 'Que suene'}</button></div>` : ''}`}
 <div class="set row"><div>Monedas<small>Principal: ${esc(main().s)}${S.mons.length > 1 ? '. También ' + esc(S.mons.slice(1).map(m => m.s).join(', ')) : ''}</small></div><button class="lnk" data-a="mons">Editar</button></div>
 ${G.url() && !demo ? `<div class="set row"><div>Tu hoja de Google<small>${S.bad ? `${S.bad} filas no tienen fecha o monto válido y no se cuentan` : 'Aquí se guardan todos tus datos'}</small></div><a href="${G.url()}" target="_blank" rel="noopener">Abrir</a></div>` : ''}
 ${alone ? '' : `<div class="set"><div class="row"><div>Tenerla como app<small>${prompt ? 'Queda con su ícono en tu pantalla de inicio' : ios ? 'En Safari, toca Compartir y luego «Agregar a inicio»' : 'En el menú del navegador, elige «Instalar app» o «Agregar a pantalla de inicio»'}</small></div>${prompt ? '<button class="lnk" data-a="install">Instalar</button>' : ''}</div></div>`}
 <div class="set row"><div>${demo ? 'Estás en el ejemplo' : 'Tu cuenta'}<small>${demo ? 'Nada se guarda' : esc(email)}</small></div><button class="lnk" data-a="out">${demo ? 'Salir del ejemplo' : 'Cerrar sesión'}</button></div>
-<p class="mut" style="padding-top:14px">Versión 17. Imágenes hechas con IA en Canva.</p>
+<p class="mut" style="padding-top:14px">Versión 1.18. Imágenes hechas con IA en Canva.</p>
 <p style="padding-top:16px"><a class="lnk" href="privacidad.html">Privacidad</a></p></div>`,
 };
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -326,13 +341,19 @@ function render() {
 
 /* personajes: cada uno es una sola imagen que se vuelve a colocar, así no empieza de nuevo cada vez que se dibuja la pantalla */
 const PET = {}, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const petImg = n => PET[n] ??= Object.assign(new Image, { alt: '', decoding: 'async', src: `arte/${n}${still ? '-q' : ''}.webp`, draggable: false });
+// En PC se ven más grandes: primero sale la imagen de siempre y, cuando termina de bajar, la cambia por una del doble de tamaño.
+const grande = {}, arteDe = n => `arte/${grande[n] ? 'hd/' : ''}${n}.webp`;
+function mejora(n) {
+  if (!PC.matches || n === 'llama' || n in grande) return; grande[n] = false; const f = `arte/hd/${n}${still ? '-q' : ''}.webp`, h = new Image;
+  h.onload = () => { grande[n] = true; const i = PET[n]; if (i && !i.src.startsWith('blob:')) i.src = f; }; h.onerror = () => { delete grande[n]; }; h.src = f;
+}
+const petImg = n => { PET[n] ??= Object.assign(new Image, { alt: '', decoding: 'async', src: `arte/${n}${still ? '-q' : ''}.webp`, draggable: false }); mejora(n); return PET[n]; };
 const pets = () => document.querySelectorAll('#app .pet').forEach(b => b.append(petImg(b.dataset.anim)));
 // La boa se traga al cuy una vez y luego queda con la barriga moviéndose. Un archivo nuevo en memoria la hace empezar desde el inicio.
 let boaT, boaU;
 async function boaGo() {
-  const i = petImg('boa'); if (still) return; clearTimeout(boaT);
-  try { const b = await (await fetch('arte/boa.webp')).blob(); if (boaU) URL.revokeObjectURL(boaU); i.src = boaU = URL.createObjectURL(b); boaT = setTimeout(() => i.src = 'arte/boa-llena.webp', 5950); } catch { }
+  const i = petImg('boa'); if (still) return; mejora('boa-llena'); clearTimeout(boaT);
+  try { const b = await (await fetch(PC.matches ? 'arte/hd/boa.webp' : 'arte/boa.webp')).blob(); if (boaU) URL.revokeObjectURL(boaU); i.src = boaU = URL.createObjectURL(b); boaT = setTimeout(() => i.src = arteDe('boa-llena'), 5950); } catch { }
 }
 // En la entrada, el primer toque en cualquier parte libre pone la música (iPhone no deja que suene sola). Tocar al niño la prende y la apaga.
 let baile;
