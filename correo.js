@@ -3,10 +3,11 @@
 // Los avisos no se guardan ni salen del dispositivo: solo queda el gasto que la persona acepta, con ID «correo-<id del mensaje>».
 window.CORREO = (() => {
   const SCOPE = 'https://www.googleapis.com/auth/gmail.readonly', API = 'https://gmail.googleapis.com/gmail/v1/users/me/messages';
-  // Solo se acepta el dominio exacto o un subdominio suyo. El del BCP está confirmado con un correo real; el de Yape, todavía no.
+  // Solo se acepta el dominio exacto o un subdominio suyo. El del BCP está confirmado con un correo real; los de Yape y Scotiabank, todavía no.
   const BANCOS = [
     { b: 'yape', n: 'Yape', dom: ['yape.pe', 'yape.com.pe'] },
     { b: 'bcp', n: 'BCP', dom: ['notificacionesbcp.com.pe'] },
+    { b: 'scotia', n: 'Scotiabank', dom: ['scotiabank.com.pe'] },
   ];
   const get = k => { try { return JSON.parse(localStorage.getItem('mg:correo:' + k)); } catch { return null; } };
   const put = (k, v) => { try { v == null ? localStorage.removeItem('mg:correo:' + k) : localStorage.setItem('mg:correo:' + k, JSON.stringify(v)); } catch {} };
@@ -89,6 +90,10 @@ window.CORREO = (() => {
     if (!y) return ''; const x = new Date(Date.UTC(y, m - 1, d)); return x.getUTCMonth() === m - 1 && x.getUTCDate() === d ? x.toISOString().slice(0, 10) : '';
   }
   const enLima = ms => new Date(ms - 5 * 36e5).toISOString().slice(0, 10);
+  // «24/12» sin año: el más reciente que no sea posterior al correo (un aviso de diciembre leído en enero sigue siendo de diciembre).
+  const sinAnio = (dm, ms) => { const hoy = enLima(ms + 864e5), [d, m] = dm.split('/'); for (const y of [+hoy.slice(0, 4), +hoy.slice(0, 4) - 1]) { const f = fechaDe(`${d}/${m}/${y}`); if (f && f <= hoy) return f; } return ''; };
+  // Scotiabank lo cuenta en una sola frase: «… por S/ 6.80 en COMERCIO el 24/12 a las 18:40».
+  const FRASE = /\bpor (S\/\.?|US\$|USD|PEN|\$) ?([\d.,]*\d) en (.{2,90}?) el (\d{1,2}\/\d{1,2})(\/\d{4})? a las \d/i;
   // El monto a veces viene partido («S/» en una línea y «15.00» en la siguiente).
   const montoDe = (ls, ets) => { for (const e of ets) { const i = ls.findIndex(x => plano(x).replace(/[\s:*]+$/, '') === e || new RegExp('^' + e + '\\s*:?\\s*(s/|us\\$|usd|pen|\\$)').test(plano(x))); if (i >= 0) { const v = montos(ls.slice(i, i + 3).join(' '))[0]; if (v) return v; } } return null; };
   const montos = s => [...s.matchAll(MONTO)].map(x => ({ mon: /^(S|PEN)/i.test(x[1]) ? 'PEN' : 'USD', monto: numero(x[2]) })).filter(x => x.monto > 0);
@@ -102,14 +107,15 @@ window.CORREO = (() => {
     if (/\b(te (yapearon|yapeo|enviaron|depositaron)|recibiste)\b/.test(que)) return null;
     if (/\b(pago (de|a) (tu |la )?tarjeta|entre (tus|mis) cuentas|cuentas propias)\b/.test(que)) return null;
     if (!/\b(consumo|compra|yapeo|yapeaste|pago|pagaste|recarga|retiro|transferencia)/.test(que)) return null;
-    const v = montoDe(ls, ['total del consumo', 'monto del consumo', 'monto transferido', 'monto pagado', 'monto de yapeo', 'monto yapeado', 'monto total', 'importe total', 'monto', 'importe', 'total'])
+    const fr = texto.replace(/\s+/g, ' ').match(FRASE);
+    const v = (fr && montos(fr[1] + fr[2])[0]) || montoDe(ls, ['total del consumo', 'monto del consumo', 'monto transferido', 'monto pagado', 'monto de yapeo', 'monto yapeado', 'monto total', 'importe total', 'monto', 'importe', 'total'])
       || (t => new Set(t.map(x => x.mon + x.monto)).size === 1 ? t[0] : null)(montos(texto)); if (!v) return { duda: 'monto' };
-    const quien = campo(ls, ['empresa', 'comercio', 'establecimiento', 'nombre del beneficiario', 'beneficiario', 'enviado a', 'destinatario', 'servicio']);
-    const f = fechaDe(campo(ls, ['fecha y hora de la operacion', 'fecha y hora', 'fecha de la operacion', 'fecha'])) || enLima(ms);
+    const quien = fr ? fr[3].replace(/^\d{3,} +/, '').trim() : campo(ls, ['empresa', 'comercio', 'establecimiento', 'nombre del beneficiario', 'beneficiario', 'enviado a', 'destinatario', 'servicio']);
+    const f = (fr && (fr[5] ? fechaDe(fr[4] + fr[5]) : sinAnio(fr[4], ms))) || fechaDe(campo(ls, ['fecha y hora de la operacion', 'fecha y hora', 'fecha de la operacion', 'fecha'])) || enLima(ms);
     const cre = /tarjeta de credito/.test(que), deb = /tarjeta de debito/.test(que);
     const via = b === 'yape' || /\b(yapeo|yapeaste)\b/.test(que) ? 'yape' : cre && !deb ? 'credito' : deb && !cre || /transferencia/.test(que) ? 'cuenta' : '';
     // Si el destino lleva el mismo nombre del saludo («Hola …»), puede ser plata que pasó a otra cuenta suya: la app debe preguntar.
-    const yo = plano(ls.find(x => /^hola\b/i.test(x)) || '').replace(/^hola/, '').match(/[a-z]{2,}/g) || [], el = plano(quien).match(/[a-z]{2,}/g) || [];
+    const yo = plano(ls.find(x => /^¡?hola\b/i.test(x)) || '').replace(/^¡?hola/, '').match(/[a-z]{2,}/g) || [], el = plano(quien).match(/[a-z]{2,}/g) || [];
     const propio = /^plin\b/.test(plano(quien)) || /transferencia|yapeo/.test(que) ? yo.length > 0 && yo.every(x => el.includes(x)) : false;
     return { ...v, fecha: f, comercio: quien.slice(0, 80), via, propio, retiro: /\bretiro\b/.test(que) };
   }
@@ -124,16 +130,17 @@ window.CORREO = (() => {
     ['educacion', /\b(universidad|pucp|colegio|instituto|udemy|coursera|platzi|libreria|crisol)\b/],
     ['compras', /\b(falabella|ripley|oechsle|saga|amazon|mercado ?libre|sodimac|promart|maestro|zara|h&m|adidas|nike|aliexpress|temu|shein)\b/],
   ];
-  const llave = s => plano(s).replace(/^(izi|niubiz|culqi|pyu|plin|dlc|dl|mdopago|mercadopago)\s*[*-]\s*/, '').replace(/[^a-z0-9& ]/g, ' ').replace(/\b\d+\b/g, ' ').replace(/\s+/g, ' ').trim();
+  const llave = s => plano(s).replace(/^(izi|niubiz|culqi|pyu|plin|dlc|dl|mdopago|mercadopago)\s*[*-]\s*/, '').replace(/[^a-z0-9& ]/g, ' ').replace(/\b[a-z]*\d\w*\b/g, ' ').replace(/\s+/g, ' ').trim();
   function categoria(comercio, rows, cats) {
     const k = llave(comercio), hay = id => cats.some(c => c.id === id && c.t === 'gasto' && !c.off); if (!k) return '';
     const antes = rows.filter(r => r.tipo === 'gasto' && hay(r.cat) && llave(r.nota) === k).sort((a, b) => a.fecha < b.fecha ? 1 : -1)[0];
     if (antes) return antes.cat; const r = REGLAS.find(([id, x]) => x.test(k) && hay(id)); return r ? r[0] : '';
   }
   // Si hay una sola opción posible la propone; si no, la app pregunta.
+  const NOM = { bcp: /bcp/i, scotia: /scotia/i };
   function medio(b, via, meds) {
     const l = meds.filter(m => !m.off), tar = m => m.dia > 0 || /tarjeta|cr[eé]dito|visa|master|amex/i.test(m.n) && !/d[eé]bito/i.test(m.n);
-    const c = via === 'yape' ? l.filter(m => /yape/i.test(m.n)) : b === 'bcp' && via ? l.filter(m => /bcp/i.test(m.n) && !/yape/i.test(m.n) && tar(m) === (via === 'credito')) : [];
+    const c = via === 'yape' ? l.filter(m => /yape/i.test(m.n)) : NOM[b] && via ? l.filter(m => NOM[b].test(m.n) && !/yape/i.test(m.n) && tar(m) === (via === 'credito')) : [];
     return c.length === 1 ? c[0].n : '';
   }
   const dias = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 864e5;
