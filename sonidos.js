@@ -31,7 +31,11 @@ window.SND = (() => {
   S.llama = (c, o, t) => { S.tararea(c, o, t); for (let i = 0; i < 5; i++) S.rumia(c, o, t + 1.25 + i * .42); };
   S.sisea = (c, o, t, d = .9) => { noise(c, o, t, d, .3, 5200, .8, 'bandpass', 6900, .12); noise(c, o, t, d, .13, 3000, .7, 'highpass', 4200, .15); };
   S.traga = (c, o, t) => { tone(c, o, t, 330, .13, .4, 'sine', 95, .015); tone(c, o, t + .15, 170, .22, .42, 'sine', 58, .02); noise(c, o, t + .02, .12, .12, 420, 2); };
-  S.boa = (c, o, t) => { S.sisea(c, o, t); for (let i = 0; i < 4; i++) coin(c, o, t + 1.15 + i * .06, rnd(1800, 2900), .06, .25); S.traga(c, o, t + 1.5); };
+  // La boa se traga al cuy: tres bocados, la barriga que baja, un eructo y un chillido desde adentro. Va al compás de arte/boa.webp.
+  S.boing = (c, o, t) => { const a = c.createOscillator(), g = c.createGain(); a.frequency.setValueAtTime(150, t); a.frequency.linearRampToValueAtTime(260, t + .12); a.frequency.linearRampToValueAtTime(120, t + .3); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.25, t + .03); g.gain.linearRampToValueAtTime(0, t + .32); a.connect(g); g.connect(o); a.start(t); a.stop(t + .35); };
+  S.eructo = (c, o, t) => { const a = c.createOscillator(), l = c.createOscillator(), k = c.createGain(), f = c.createBiquadFilter(), g = c.createGain(); a.type = 'sawtooth'; a.frequency.setValueAtTime(105, t); a.frequency.linearRampToValueAtTime(135, t + .1); a.frequency.linearRampToValueAtTime(78, t + .34); l.type = 'square'; l.frequency.value = 27; k.gain.value = 22; l.connect(k); k.connect(a.frequency); f.type = 'bandpass'; f.frequency.value = 480; f.Q.value = 1.2; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.55, t + .04); g.gain.linearRampToValueAtTime(0, t + .36); a.connect(f); f.connect(g); g.connect(o); a.start(t); l.start(t); a.stop(t + .4); l.stop(t + .4); };
+  S.dentro = (c, o, t) => { const f = c.createBiquadFilter(), g = c.createGain(); f.type = 'lowpass'; f.frequency.value = 620; g.gain.value = 1.1; f.connect(g); g.connect(o); S.chilla(c, f, t); };
+  S.boa = (c, o, t) => { S.chilla(c, o, t + .3); for (const x of [1.5, 2.2, 2.9]) S.traga(c, o, t + x); S.boing(c, o, t + 4); S.boing(c, o, t + 4.9); S.eructo(c, o, t + 5.3); S.dentro(c, o, t + 7); };
 
   S.moneda = (c, o, t) => coin(c, o, t, rnd(2300, 2900), .12, .45);
   S.hilo = (c, o, t) => { noise(c, o, t, .13, .1, 2100, 1.4, 'bandpass', rnd(2600, 3600), .04); noise(c, o, t + .1, .07, .06, 3800, 1.2, 'bandpass', 2600, .03); };

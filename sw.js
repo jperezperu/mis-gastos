@@ -1,9 +1,15 @@
 // Guarda solo los archivos de la web para que abra sin conexión. Nunca toca datos de Google.
-const C = 'mis-gastos-v9', F = ['./', 'styles.css', 'config.js', 'llama.js', 'animales.js', 'minka.js', 'sonidos.js', 'logos/bcp.svg', 'logos/yape.svg', 'logos/scotiabank.svg', 'google.js', 'app.js', 'figtree.woff2', 'manifest.webmanifest', 'icons/icon-192.png', 'privacidad.html'];
+const C = 'mis-gastos-v10', F = ['./', 'styles.css', 'config.js', 'logos.js', 'minka.js', 'sonidos.js', 'logos/yape.svg', 'google.js', 'app.js', 'figtree.woff2', 'manifest.webmanifest', 'icons/icon-192.png', 'privacidad.html'];
+// Los dibujos pesan más y casi no cambian: viven aparte y no se vuelven a bajar con cada versión. Si uno cambia, sube el número.
+const A = 'quipu-arte-1', FA = ['nino', 'llama', 'cuy', 'cuye', 'boa', 'boa-llena'].map(n => `arte/${n}.webp`);
+const arte = async () => { const c = await caches.open(A); for (const f of FA) if (!await c.match(f)) await c.add(new Request(f, { cache: 'reload' })).catch(() => {}); };
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(F.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())); });
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('mis-gastos-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => (x.startsWith('mis-gastos-') || x.startsWith('quipu-arte-')) && x !== C && x !== A).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+// La página lo pide cuando ya cargó, para no demorar la apertura.
+self.addEventListener('message', e => { if (e.data === 'arte') e.waitUntil(arte()); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  if (u.pathname.includes('/arte/')) { e.respondWith(caches.match(u.origin + u.pathname).then(r => r || fetch(e.request).then(async n => { if (n.ok) { const k = n.clone(); e.waitUntil(caches.open(A).then(c => c.put(u.origin + u.pathname, k))); } return n; }))); return; }
   // Siempre pregunta a la web si hay algo nuevo (sin la copia de 10 minutos del navegador).
   // Si no hay conexión, o tarda más de 4 segundos, usa lo guardado.
   const key = u.origin + u.pathname, saved = () => caches.match(key);
