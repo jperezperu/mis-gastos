@@ -1,1 +1,9 @@
-# mis-gastos
+# Mis gastos
+
+Web para registrar gastos e ingresos. Cada persona entra con su cuenta de Google y sus datos quedan en una hoja de cálculo de su propio Drive. No hay servidor ni base de datos.
+
+- `config.js`: id de cliente de Google (no es secreto).
+- `google.js`: ingreso (redirección OAuth de Google, permiso `drive.file`) y lectura y escritura de la hoja.
+- `app.js`: pantallas y registros. `llama.js`: el dibujo. `sw.js`: abre sin conexión.
+
+Se publica con GitHub Pages desde la rama `main`. La letra es Figtree, con licencia OFL (`figtree-LICENSE.txt`).
