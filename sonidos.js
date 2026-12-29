@@ -27,8 +27,10 @@ window.SND = (() => {
   S.chilla = (c, o, t) => { wheek(c, o, t, .2, 850, 1500, .16); wheek(c, o, t + .26, .34, 950, 2350, .2); };
   S.cuy = (c, o, t) => { S.chilla(c, o, t); for (let i = 0; i < 9; i++) crunch(c, o, t + .85 + i * .2, .28); };
   S.tararea = (c, o, t, d = .9) => { const x = c.createOscillator(), l = c.createOscillator(), m = c.createGain(), b = c.createBiquadFilter(), b2 = c.createBiquadFilter(), g = env(c, o, t, .16, d, .42); x.type = 'sawtooth'; for (const [k, f] of [[0, 170], [.3, 236], [.62, 222], [1, 150]]) k ? x.frequency.linearRampToValueAtTime(f, t + (d + .16) * k) : x.frequency.setValueAtTime(f, t); l.frequency.value = 6.5; m.gain.value = 5; l.connect(m); m.connect(x.frequency); b.type = 'lowpass'; b.frequency.value = 520; b.Q.value = 3; b2.type = 'peaking'; b2.frequency.value = 270; b2.gain.value = 9; x.connect(b); b.connect(b2); b2.connect(g); x.start(t); l.start(t); x.stop(t + d + .3); l.stop(t + d + .3); };
-  S.rumia = (c, o, t) => { noise(c, o, t, .07, .24, 620, 1.3, 'bandpass', 380, .02); crunch(c, o, t + .02, .1, 700); };
-  S.llama = (c, o, t) => { S.tararea(c, o, t); for (let i = 0; i < 5; i++) S.rumia(c, o, t + 1.25 + i * .42); };
+  // Masticar suave, con la boca cerrada: un roce grave que sube y baja despacio, sin golpes secos.
+  S.rumia = (c, o, t) => { noise(c, o, t, .15, .16, 430, .5, 'lowpass', 240, .08); noise(c, o, t + .15, .11, .035, 1300, .5, 'bandpass', 800, .06); };
+  S.llama = (c, o, t) => { S.tararea(c, o, t); for (let i = 0; i < 3; i++) S.rumia(c, o, t + 1.35 + i * .62); };
+  S.tic = (c, o, t) => tone(c, o, t, 880, .035, .06, 'triangle', 620);
   S.sisea = (c, o, t, d = .9) => { noise(c, o, t, d, .3, 5200, .8, 'bandpass', 6900, .12); noise(c, o, t, d, .13, 3000, .7, 'highpass', 4200, .15); };
   S.traga = (c, o, t) => { tone(c, o, t, 330, .13, .4, 'sine', 95, .015); tone(c, o, t + .15, 170, .22, .42, 'sine', 58, .02); noise(c, o, t + .02, .12, .12, 420, 2); };
   // La boa se traga al cuy: tres bocados, la barriga que baja, un eructo y un chillido desde adentro. Va al compás de arte/boa.webp.

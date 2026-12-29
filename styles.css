@@ -78,18 +78,28 @@ nav.tabs .add{width:76px;height:76px;padding:0;background:none;margin:-22px 0 -4
 
 /* logos y tarjetas: todo centrado en su botón */
 .tag{display:inline-flex;align-items:center;gap:7px;vertical-align:middle}.logo{display:block;flex:none}
-.logo.bcp{width:64px;height:16px;color:light-dark(#004192,#fff)}.logo.scotiabank{width:26px;height:26px}.logo.yape{width:34px;height:34px;border-radius:9px}
+.logo.bcp{width:64px;height:16px;color:light-dark(#004192,#fff)}.logo.scotiabank{width:26px;height:26px}.logo.yape{width:34px;height:34px;border-radius:9px}.logo.efectivo{width:66px;height:35px}
 [aria-pressed=true]>.tag>.logo.bcp{color:light-dark(#fff,#004192)}
 .tj{position:relative;display:inline-grid;place-items:end;flex:none;width:68px;height:43px;border-radius:7px;padding:0 6px 6px 0;background:linear-gradient(115deg,#8f969d,#e9edf0 34%,#b4bbc1 52%,#f4f6f7 70%,#9da4ab);color:#004192;box-shadow:inset 0 0 0 1px #ffffff66,0 1px 3px #0006}
 .tj:before{content:"";position:absolute;left:7px;top:7px;width:11px;height:8px;border-radius:2px;background:linear-gradient(135deg,#f6d77a,#b98a24)}
 .tj .logo.bcp{width:48px;height:12px;color:inherit}.tj .logo.scotiabank{width:22px;height:22px}
 .tj.clasica{background:linear-gradient(115deg,#173f8f,#3f78d8 60%,#1c4aa3);color:#fff}.tj.oro{background:linear-gradient(115deg,#b5811c,#f7dc8b 40%,#cf9a2c 65%,#f3d27a)}.tj.black{background:linear-gradient(115deg,#0d0d10,#45454d 45%,#17171b);color:#fff}
 .tj.clasica .scotiabank,.tj.black .scotiabank{background:#fff;border-radius:4px;padding:2px}
-small .tag{gap:4px}small .logo.bcp{width:36px;height:9px}small .logo.scotiabank{width:14px;height:14px}small .logo.yape{width:17px;height:17px;border-radius:4px}
+small .tag{gap:4px}small .logo.bcp{width:36px;height:9px}small .logo.scotiabank{width:14px;height:14px}small .logo.efectivo{width:30px;height:16px}small .logo.yape{width:17px;height:17px;border-radius:4px}
 small .tj{width:32px;height:20px;border-radius:3px;padding:0 3px 3px 0}small .tj:before{left:3px;top:3px;width:5px;height:4px;border-radius:1px}small small .tj .logo.bcp{width:24px;height:6px}small .tj .logo.scotiabank{width:11px;height:11px}
-.chips button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:48px}.chips button:has(>.tag>.yape:only-child){padding:6px 12px}.chips button:has(>.tag>.tj){padding:3px 8px;border-radius:14px}.hm{display:flex;align-items:center;gap:10px}
+.chips button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:48px}.chips button:has(>.tag>.yape:only-child){padding:6px 12px}.chips button:has(>.tag>.efectivo){padding:5px 9px}.chips button:has(>.tag>.tj){padding:3px 8px;border-radius:14px}.hm{display:flex;align-items:center;gap:10px}
 /* cuentas */
-.cta2{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;border-bottom:1px solid var(--line);border-radius:0;padding:12px 0;min-height:64px;font-weight:500}.cta2 small{margin-top:3px;font-weight:400}.cta2 b{font-weight:600;font-size:18px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.cta2 i{font-style:normal;color:var(--acc);font-weight:600;white-space:nowrap}
+.rul{display:flex;gap:4px;margin:6px -22px 0;padding:10px calc(50% + 22px - min(37vw,145px)) 34px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}.rul::-webkit-scrollbar{display:none}
+.cta2{flex:none;width:min(74vw,290px);padding:0;border-radius:22px;scroll-snap-align:center;text-align:left}
+.rc{position:relative;display:flex;flex-direction:column;height:200px;border-radius:22px;overflow:hidden;color:#fff;background:linear-gradient(135deg,#8d1033,#c2255a);box-shadow:0 8px 20px #0003;transform-origin:50% 100%;will-change:transform}
+.rl{display:flex;align-items:center;gap:10px;height:62px;padding:14px 18px 0;font-weight:600;font-size:17px}.rl .logo.yape{width:58px;height:58px;margin:10px 0 0;border-radius:16px}.rl .logo.bcp{width:136px;height:34px;color:inherit}.rl .logo.scotiabank{width:50px;height:50px}
+.rm{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 18px}.rm b{font-weight:700;font-size:32px;line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums}.rc small{color:inherit;font-weight:500;font-size:14px;margin-top:2px}
+.rc i{font-style:normal;font-weight:600;text-align:center;padding:10px;background:#ffffff2b;border-top:1px solid #ffffff3d}
+.f-yape{background:linear-gradient(135deg,#8031a2,#662287 45%,#571a7c)}.f-bcp{background:linear-gradient(135deg,#0a56b8,#003478)}.f-scotiabank{background:linear-gradient(135deg,#f5243d,#c00019)}.f-scotiabank .scotiabank{filter:brightness(0) invert(1)}
+.f-efectivo{color:#4d1631;background:url(logos/efectivo-fondo.svg) center/cover}.f-efectivo i{background:#fff6f8c9;border-color:#fff}.tarj.platino i,.tarj.oro i{background:#ffffff66;border-color:#ffffff80}
+.tarj{color:#14233f;background:linear-gradient(115deg,#a9b0b6,#eef1f3 34%,#c3c9ce 52%,#f4f6f7 70%,#b3b9bf)}.tarj .rl{flex-direction:row-reverse;justify-content:space-between}.tarj .rl:after{content:"";width:38px;height:28px;border-radius:6px;background:linear-gradient(135deg,#f6d77a,#b98a24)}.tarj .rl .bcp{width:112px;height:28px;color:#004192}
+.tarj.clasica{color:#fff;background:linear-gradient(115deg,#173f8f,#2f62bd 60%,#1c4aa3)}.tarj.oro{color:#3a2600;background:linear-gradient(115deg,#d3a03a,#f7dc8b 40%,#dcab45 65%,#f3d27a)}.tarj.black{color:#fff;background:linear-gradient(115deg,#0d0d10,#45454d 45%,#17171b)}.tarj.clasica .rl .bcp,.tarj.black .rl .bcp{color:#fff}
+.pts{display:flex;justify-content:center;gap:7px;margin-top:-10px}.pts i{width:7px;height:7px;border-radius:9px;background:var(--line);transition:.2s}.pts i.on{width:20px;background:var(--acc)}
 .dosc{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}#csal .amt{margin-top:6px}#fh:empty{display:none}#fh{margin-top:6px}
 /* la fecha del iPhone trae un ancho propio que se salía de la pantalla */
 dialog{overflow-x:hidden}dialog form{max-width:100%}input[type=date]{-webkit-appearance:none;appearance:none;display:block;max-width:100%;min-width:0}input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.45em}.amt>label:only-child{grid-column:1/-1}
