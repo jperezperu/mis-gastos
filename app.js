@@ -5,7 +5,7 @@ const today = () => { const d = new Date; return `${d.getFullYear()}-${pad(d.get
 const shift = (m, k) => { const d = new Date(+m.slice(0, 4), +m.slice(5) - 1 + k, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
 const mn = m => MS[+m.slice(5, 7) - 1], cap = s => s[0].toUpperCase() + s.slice(1);
 const HUE = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'], GREY = '#9a8c90';
-const DEF = { cats: [['vivienda', 'Vivienda'], ['comida', 'Comida'], ['transporte', 'Transporte'], ['servicios', 'Servicios'], ['salud', 'Salud'], ['educacion', 'Educación'], ['ocio', 'Ocio'], ['compras', 'Compras'], ['deudas', 'Deudas y cuotas'], ['otros', 'Otros'], ['sueldo', 'Sueldo', 'ingreso'], ['extra', 'Ingresos extra', 'ingreso'], ['otrosing', 'Otros ingresos', 'ingreso']].map(([id, n, t = 'gasto']) => ({ id, n, t, lim: 0, off: false })), mons: [{ c: 'PEN', s: 'S/', tc: 1 }] };
+const DEF = { cats: [['vivienda', 'Vivienda'], ['comida', 'Comida'], ['transporte', 'Transporte'], ['servicios', 'Servicios'], ['salud', 'Salud'], ['educacion', 'Educación'], ['ocio', 'Ocio'], ['compras', 'Compras'], ['deudas', 'Deudas y cuotas'], ['relacion', 'Relación'], ['otros', 'Otros'], ['sueldo', 'Sueldo', 'ingreso'], ['extra', 'Ingresos extra', 'ingreso'], ['otrosing', 'Otros ingresos', 'ingreso']].map(([id, n, t = 'gasto']) => ({ id, n, t, lim: 0, off: false })), mons: [{ c: 'PEN', s: 'S/', tc: 1 }] };
 DEF.meds = [['yape', 'Yape'], ['bcp', 'BCP'], ['tarjeta', 'Tarjeta de crédito'], ['efectivo', 'Efectivo']].map(([id, n]) => ({ id, n, off: false, dia: 0, pag: '' }));
 const COMMON = { PEN: 'S/', USD: 'US$', EUR: '€', MXN: 'MX$', COP: 'COL$', CLP: 'CLP$', BOB: 'Bs', BRL: 'R$', ARS: 'AR$', GBP: '£' };
 const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
@@ -23,7 +23,8 @@ const main = () => S.mons[0], cents = r => Math.round(r.monto * r.tc * 100);
 const money = (c, s = main().s) => (c < 0 ? '−' : '') + s + ' ' + (Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 });
 const pct = (a, b) => { if (!b) return '0%'; const p = a / b * 100; return p > 0 && p < 1 ? '<1%' : Math.round(p) + '%'; };
 const cat = r => S.cats.find(c => c.id === r.cat)?.n || r.cn || 'Sin categoría';
-const hue = id => HUE[S.cats.filter(c => c.t === tipo).findIndex(c => c.id === id)] || GREY;
+// «Relación» tiene color propio: así las demás conservan el que ya tenían.
+const tinte = (id, t) => id === 'relacion' ? '#c2255c' : HUE[S.cats.filter(c => c.t === t && c.id !== 'relacion').findIndex(c => c.id === id)] || GREY, hue = id => tinte(id, tipo);
 const all = () => S.rows.concat(S.out), of = p => all().flatMap(parts).filter(r => r.fecha.startsWith(p)), sum = (a, t) => a.reduce((s, r) => s + (r.tipo === t ? cents(r) : 0), 0);
 // Todo lo que entró menos todo lo que salió, desde el primer registro hasta ese mes.
 const acum = m => all().flatMap(parts).reduce((s, r) => s + (r.fecha.slice(0, 7) <= m ? (r.tipo === 'ingreso' ? 1 : -1) * cents(r) : 0), 0);
@@ -130,9 +131,15 @@ async function sync() {
   if (demo) return;
   if (!G.token()) { st = 'auth'; return render(); }
   st = 'busy'; render();
-  try { await queue(async () => { if (!open) { await G.open(email, DEF); open = true; } await flush(); }); st = ''; msg = ''; ropaSync(); busca(); }
+  try { await queue(async () => { if (!open) { await G.open(email, DEF); open = true; } await flush(); await relacion().catch(() => {}); }); st = ''; msg = ''; ropaSync(); busca(); }
   catch (e) { if (e.code === 'gone') open = false; st = e.code === 'auth' ? 'auth' : 'err'; msg = say(e); }
   render();
+}
+// «Relación» llegó después: se agrega una sola vez a las hojas que ya existían. La marca queda en la hoja, así no vuelve si la borran.
+async function relacion() {
+  const k = 'relacion:' + email; if (G.get(k)) return; if (await G.marca('rel')) return G.put(k, 1);
+  if (!S.cats.some(c => c.id === 'relacion' || c.t === 'gasto' && norm(c.n) === 'relacion')) { const l = S.cats.slice(), i = l.findIndex(c => c.id === 'otros'); l.splice(i < 0 ? l.length : i, 0, { ...DEF.cats.find(c => c.id === 'relacion') }); await G.saveCats(l, []); await pull(); }
+  await G.marcar('rel', '1'); G.put(k, 1);
 }
 // Ropa y pelaje de la llama. «p» marca lo que falta mandar a Google; si no falta nada, vale lo que diga la hoja. Si falla, se reintenta en la próxima conexión.
 let ropaDemo = '', ropaCola = Promise.resolve(); const ropa = () => demo ? ropaDemo : G.get('llama:' + email)?.v || '';
@@ -478,7 +485,7 @@ async function seeFoto(r) {
 async function takeFoto(file) {
   const f = F; if (!file) return; try { const b = await shrink(file), buf = await b.arrayBuffer(); if (F !== f) return; F.foto = { buf }; F.quit = false; F.src = url(b); drawFoto(); SND.play('foto'); } catch { if (F === f) bad('No pude leer esa foto. Prueba con otra.'); }
 }
-const tono = c => HUE[S.cats.filter(x => x.t === c.t).findIndex(x => x.id === c.id)] || GREY;
+const tono = c => tinte(c.id, c.t);
 // Un registro con una categoría ya borrada la conserva al editarlo.
 const vieja = () => F.r?.cat && F.r.tipo === F.tipo && !S.cats.some(c => c.id === F.r.cat) ? [{ id: F.r.cat, n: cat(F.r), t: F.tipo, lim: 0, off: false }] : [], catF = () => S.cats.concat(vieja()).find(c => c.id === F.cat && c.t === F.tipo);
 const elegida = () => { D.querySelectorAll('#fc [aria-label]').forEach(b => b.setAttribute('aria-pressed', b.dataset.fc === F.cat)); const c = catF(); D.querySelector('form>.main').textContent = c ? `Guardar en ${c.n}` : 'Guardar'; };
@@ -766,7 +773,7 @@ const A = {
   out: () => {
     if (demo) { demo = false; S = null; msg = ''; boot2(); return; }
     const left = waiting() + PH.size; if (left && !A.sure) { A.sure = true; toast(`Tienes ${left} sin enviar a tu hoja y se perderían. Toca otra vez para cerrar sesión.`); return; }
-    A.sure = false; olvidaCo(email); ['llama:' + email, 'data:' + email, 'out:' + email, 'outt:' + email, 'token', 'email', 'draft'].forEach(k => G.put(k, null)); [...PH].forEach(id => delPH(id).catch(() => {})); S = null; email = ''; open = false; msg = ''; last = 0; view = 'inicio'; render();
+    A.sure = false; olvidaCo(email); ['relacion:' + email, 'llama:' + email, 'data:' + email, 'out:' + email, 'outt:' + email, 'token', 'email', 'draft'].forEach(k => G.put(k, null)); [...PH].forEach(id => delPH(id).catch(() => {})); S = null; email = ''; open = false; msg = ''; last = 0; view = 'inicio'; render();
   },
 };
 // Deslizar a la derecha muestra el tachito.

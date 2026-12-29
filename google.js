@@ -212,9 +212,9 @@ window.G = (() => {
   const photo = url => api(`${DRIVE}/files/${fileId(url)}?alt=media`, null, 'GET', true);
   const trash = (url, trashed) => fileId(url) ? api(`${DRIVE}/files/${fileId(url)}?fields=id`, { trashed }, 'PATCH').catch(() => {}) : null;
   // El look de la llama va en una etiqueta de la hoja, aparte de «app», que es la que sirve para encontrarla. No toca ninguna celda.
-  const llama = async () => (await api(`${DRIVE}/files/${doc}?fields=appProperties`)).appProperties?.llama || '';
-  const setLlama = v => api(`${DRIVE}/files/${doc}?fields=id`, { appProperties: { llama: v || null } }, 'PATCH');
-  return { get, put, llama, setLlama, upload, link, fileId, setPhoto, photo, trash, token, login, capture, open, load, add, addT, removeT, update, remove, saveCats, saveMeds, saveSubs: l => saveList(FIJ, l, fijRow), saveMetas: l => saveList(MET, l, metRow), saveMons: m => saveList(MON, m, monRow),
+  const marca = async k => (await api(`${DRIVE}/files/${doc}?fields=appProperties`)).appProperties?.[k] || '', marcar = (k, v) => api(`${DRIVE}/files/${doc}?fields=id`, { appProperties: { [k]: v || null } }, 'PATCH');
+  const llama = () => marca('llama'), setLlama = v => marcar('llama', v);
+  return { get, put, marca, marcar, llama, setLlama, upload, link, fileId, setPhoto, photo, trash, token, login, capture, open, load, add, addT, removeT, update, remove, saveCats, saveMeds, saveSubs: l => saveList(FIJ, l, fijRow), saveMetas: l => saveList(MET, l, metRow), saveMons: m => saveList(MON, m, monRow),
     email: async () => (await api(`${DRIVE}/about?fields=user(emailAddress)`)).user.emailAddress,
     url: () => doc && 'https://docs.google.com/spreadsheets/d/' + doc };
 })();
