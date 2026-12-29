@@ -7,7 +7,7 @@ window.CORREO = (() => {
   const BANCOS = [
     { b: 'yape', n: 'Yape', de: ['notificaciones@yape.pe'] },
     { b: 'bcp', n: 'BCP', de: ['notificaciones@notificacionesbcp.com.pe'] },
-    { b: 'scotia', n: 'Scotiabank', de: ['alertas@scotiabank.com.pe'] },
+    { b: 'scotia', n: 'Scotiabank', de: ['alertas@scotiabank.com.pe', 'bancadigital@scotiabank.com.pe'] },
   ];
   const get = k => { try { return JSON.parse(localStorage.getItem('mg:correo:' + k)); } catch { return null; } };
   const put = (k, v) => { try { v == null ? localStorage.removeItem('mg:correo:' + k) : localStorage.setItem('mg:correo:' + k, JSON.stringify(v)); } catch {} };
