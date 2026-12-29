@@ -195,4 +195,4 @@ dialog{width:min(580px,94vw);max-height:min(94dvh,980px);padding:24px 28px 26px}
 @media(min-width:1000px) and (hover:hover){#ropero .rs:hover{background:#ffffff40}}
 /* gastos desde Gmail */
 .avi{border-bottom:1px solid var(--line);padding:16px 0 12px}.avi>small{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:3px}.avi p{margin-top:8px;font-size:15px}.avi .row b:first-child{overflow-wrap:anywhere}.avi .fin{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:10px}.avi .fin button{background:var(--soft);min-height:44px;padding-inline:16px}.avi .fin .tacho{background:none;width:44px;padding:0;margin-right:auto}.avi .fin .si{background:var(--ink);color:var(--bg)}
-.vsn{all:unset;touch-action:manipulation}.vsn:focus-visible{outline:3px solid var(--acc)}
+.gav{margin-top:14px;padding:12px 14px;border-left:6px solid var(--gold);border-radius:12px;background:var(--soft)}.gav p{margin-top:4px;font-size:15px}

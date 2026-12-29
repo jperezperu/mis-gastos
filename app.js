@@ -150,12 +150,10 @@ const ropaSync = () => ropaCola = ropaCola.then(async () => {
 }).catch(() => {});
 const vestir = () => ROPERO.abre(ropa(), v => { SND.play('listo'); if (v === ropa()) return; if (demo) ropaDemo = v; else { G.put('llama:' + email, { v, p: 1 }); ropaSync(); } render(); });
 /* gastos desde Gmail: correo.js lee los avisos del banco; aquí se muestran y la persona confirma. Los avisos viven solo en memoria. */
-const conCorreo = () => !demo && !!email && !!CONFIG.CORREO_ID && !!window.CORREO && !!G.get('verGmail'), fueraK = () => 'fuera:' + email, fuera = () => G.get(fueraK()) || [], echa = id => G.put(fueraK(), fuera().filter(x => x !== id).concat(id).slice(-2000));
+const conCorreo = () => !demo && !!email && !!CONFIG.CORREO_ID && !!window.CORREO, fueraK = () => 'fuera:' + email, fuera = () => G.get(fueraK()) || [], echa = id => G.put(fueraK(), fuera().filter(x => x !== id).concat(id).slice(-2000));
 const CO0 = () => ({ l: [], ok: false, va: false, mal: '', nota: '', t: 0 }); let CO = CO0();
 // Lo ya anotado o descartado no vuelve a salir, aunque se haya hecho en otro equipo.
 const porReg = () => { const ya = new Set([...all().map(r => r.id), ...TR().map(t => t.id), ...fuera()]); return CO.l.filter(a => !ya.has(a.id)); };
-// Mientras se prueba, «Conectar Gmail» solo aparece al tocar 5 veces la versión en Ajustes.
-let toques = 0; const ver = () => { if (++toques < 5 || demo || !CONFIG.CORREO_ID) return; toques = 0; G.put('verGmail', !G.get('verGmail')); render(); toast(G.get('verGmail') ? 'Ya aparece «Conectar Gmail»' : 'Gmail quedó oculto'); };
 const vistaCo = () => { if (F?.k === 'avisos') drawAvisos(); else if (!D.open && ['inicio', 'ajustes'].includes(view)) render(); };
 async function busca(ya) {
   if (!conCorreo() || !CORREO.conectado() || !CORREO.listo() || CO.va || !ya && Date.now() - CO.t < 300000) return; const m = email, c = CO; c.va = true; c.mal = ''; vistaCo();
@@ -175,7 +173,7 @@ const gmailCard = () => {
 };
 const gmailSet = () => { if (!conCorreo()) return ''; const on = CORREO.conectado(); return `<div class="set row"><div>Gastos desde Gmail<small>${on ? 'Conectado' + (CORREO.quien() ? ': ' + esc(CORREO.quien()) : '') : 'Encuentra los avisos de BCP, Yape y Scotiabank'}</small></div><button class="lnk" data-a="${on ? 'desgmail' : 'infogmail'}">${on ? 'Desconectar' : 'Conectar Gmail'}</button></div>`; };
 function infogmail() {
-  F = { k: 'gmail' }; show(`<div class="row"><h2>Conectar Gmail</h2><button data-a="close">Cerrar</button></div><p style="margin-top:12px">Mi Quipu buscará los avisos de consumo de BCP, Yape y Scotiabank y te los mostrará para que confirmes. Nada se anota solo.</p><p class="mut" style="margin-top:10px">Google te pedirá permiso para leer tu correo. La web solo busca mensajes de esos bancos, los lee en este dispositivo y no los guarda. Elige el Gmail donde te llegan.</p><button class="main" data-a="gmail" style="margin-top:18px">Seguir con Google</button>`);
+  F = { k: 'gmail' }; show(`<div class="row"><h2>Conectar Gmail</h2><button data-a="close">Cerrar</button></div><p style="margin-top:12px">Mi Quipu busca los avisos de consumo de BCP, Yape y Scotiabank, y tú confirmas cada gasto. Nada se anota solo.</p><div class="gav"><b>Google te mostrará una advertencia</b><p>Dirá que no ha verificado esta app. Para seguir, toca <b>Configuración avanzada</b> (Advanced) y luego <b>Ir a Mi Quipu Correo</b> (Go to Mi Quipu Correo).</p></div><p class="mut" style="margin-top:12px">El permiso alcanza a todo tu correo, pero la app solo busca los avisos de esos bancos. Puedes desconectarlo en Ajustes. <a class="lnk" href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></p><p class="mut" style="margin-top:10px">Hay cupo para 100 personas. Si Google no te deja entrar, el cupo está lleno o tu institución lo bloquea. Puedes seguir anotando a mano.</p><button class="main" data-a="gmail" style="margin-top:18px">Seguir con Google</button>`);
 }
 const gmail = () => { if (!G.get('correoD:' + email)) G.put('correoD:' + email, iso(7)); try { CORREO.conecta(CORREO.quien()); } catch { toast('No pude abrir Google. Inténtalo otra vez.'); } };
 const olvidaCo = m => { CO = CO0(); ['fuera:' + m, 'correoD:' + m].forEach(k => G.put(k, null)); return window.CORREO?.desconecta().catch(() => {}); };
@@ -413,7 +411,7 @@ ${gmailSet()}
 ${G.url() && !demo ? `<div class="set row"><div>Tu hoja de Google<small>${S.bad ? `${S.bad} filas no tienen fecha o monto válido y no se cuentan` : 'Aquí se guardan todos tus datos'}</small></div><a href="${G.url()}" target="_blank" rel="noopener">Abrir</a></div>` : ''}
 ${alone ? '' : `<div class="set"><div class="row"><div>Tenerla como app<small>${prompt ? 'Queda con su ícono en tu pantalla de inicio' : ios ? 'En Safari, toca Compartir y luego «Agregar a inicio»' : 'En el menú del navegador, elige «Instalar app» o «Agregar a pantalla de inicio»'}</small></div>${prompt ? '<button class="lnk" data-a="install">Instalar</button>' : ''}</div></div>`}
 <div class="set row"><div>${demo ? 'Estás en el ejemplo' : 'Tu cuenta'}<small>${demo ? 'Nada se guarda' : esc(email)}</small></div><button class="lnk" data-a="out">${demo ? 'Salir del ejemplo' : 'Cerrar sesión'}</button></div>
-<p class="mut" style="padding-top:14px"><button class="vsn" data-a="ver">Versión 1.20.</button> Imágenes hechas con IA en Canva.</p>
+<p class="mut" style="padding-top:14px">Versión 1.20. Imágenes hechas con IA en Canva.</p>
 <p style="padding-top:16px"><a class="lnk" href="privacidad.html">Privacidad</a></p></div>`,
 };
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -766,7 +764,7 @@ async function saveMons(btn) {
 
 /* acciones */
 const A = {
-  login: () => { if (inapp) return; G.login({ hint: email }); }, demo: goDemo, ropa: vestir, avisos, ver, infogmail, gmail, desgmail, busca: () => busca(true), nmeta: () => nmeta(), emeta: () => nmeta(F.m), bmeta: borraMeta, sacar: () => aporte(true), sync, prueba: () => SND.play('ingreso'), fuerte: () => { SND.silencio(!SND.fuerte); SND.play('listo'); render(); }, sintc: () => { G.put('sintc', true); render(); }, contc: b => addCards(b), pausa, finsub, mute: () => { SND.mute(!SND.off); SND.play('listo'); render(); }, add: () => entry(), cats, mons, meds, nums, pase, pagar: () => pagar(F.m.id), solo: b => { const id = F.m.id; D.close(); payCard(id, null, b); },
+  login: () => { if (inapp) return; G.login({ hint: email }); }, demo: goDemo, ropa: vestir, avisos, infogmail, gmail, desgmail, busca: () => busca(true), nmeta: () => nmeta(), emeta: () => nmeta(F.m), bmeta: borraMeta, sacar: () => aporte(true), sync, prueba: () => SND.play('ingreso'), fuerte: () => { SND.silencio(!SND.fuerte); SND.play('listo'); render(); }, sintc: () => { G.put('sintc', true); render(); }, contc: b => addCards(b), pausa, finsub, mute: () => { SND.mute(!SND.off); SND.play('listo'); render(); }, add: () => entry(), cats, mons, meds, nums, pase, pagar: () => pagar(F.m.id), solo: b => { const id = F.m.id; D.close(); payCard(id, null, b); },
   nofoto: () => { F.foto = null; F.quit = true; F.src = null; drawFoto(); }, zoom: b => b.classList.toggle('big'),
   split: b => { F.sp = [{ n: '', a: '' }, { n: '', a: '' }, { n: '', a: '' }]; F.eq = true; F.otro = false; F.pop = true; SND.music(); drawSplit(); draft(); }, otro: () => { F.sp = [{ n: '', a: '' }]; F.eq = true; F.otro = true; drawSplit(); draft(); D.querySelector('[data-p]').focus(); }, nosplit: () => { F.sp = null; F.otro = false; SND.stop(); drawSplit(); draft(); }, plus: () => { if (F.sp.length < 29) F.sp.push({ n: '', a: '' }); drawSplit(); draft(); }, less: () => { F.sp.pop(); drawSplit(); draft(); }, close: () => D.close(), del: b => delMov(b), more: () => { lim += 60; $('#list').innerHTML = list(); },
   install: async () => { const p = prompt; prompt = null; await p.prompt(); render(); },
@@ -825,7 +823,7 @@ function updates() {
 }
 function boot() {
   const cg = window.CORREO?.captura(), c = cg ? null : G.capture(); // Gmail primero: cada respuesta de Google vuelve a quien la pidió
-  if (cg) setTimeout(() => toast(cg.ok ? 'Gmail conectado' : cg.error === 'access_denied' ? 'No diste el permiso. Gmail no quedó conectado.' : cg.error === 'scope' ? 'Falta marcar el permiso para leer el correo.' : 'Google no completó la conexión. Inténtalo otra vez.'), 900);
+  if (cg) setTimeout(() => toast(cg.ok ? 'Gmail conectado' : cg.error === 'access_denied' ? 'Gmail no quedó conectado. Puedes seguir anotando a mano.' : cg.error === 'scope' ? 'Falta marcar el permiso para leer el correo.' : 'Google no completó la conexión. Inténtalo otra vez.'), 900);
   if (c?.error && !c.silent) msg = c.error === 'access_denied' ? 'No diste el permiso, así que no se puede crear tu hoja.' : c.error === 'scope' ? 'Falta marcar el permiso para crear tu hoja. Entra otra vez y acéptalo.' : 'Google no completó el ingreso. Inténtalo otra vez.';
   const em = G.get('email');
   // Renueva el permiso sin mostrar nada. En el ícono de iPhone no, porque saldría de la app.
