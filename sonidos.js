@@ -52,6 +52,20 @@ window.SND = (() => {
   S.huayno = (c, o, t0) => { const s = .148; let t = t0 + .03; for (const [M, A] of [[MA, HA], [MA, HA], [MB, HB], [MB, HB]]) { let u = t; for (const [n, k] of M) { quena(c, o, u, n + 12, k * s * .96, .13); u += k * s; } A.forEach((ch, i) => { const b = t + i * 4 * s; strum(c, o, b, ch, .13); strum(c, o, b + 2 * s, ch, .09, true); strum(c, o, b + 3 * s, ch, .1); tone(c, o, b, 105, .2, .5, 'sine', 52); tone(c, o, b + 2 * s, 170, .05, .13, 'triangle', 120); tone(c, o, b + 3 * s, 170, .05, .1, 'triangle', 120); }); t = u; } return t - t0; };
 
   S.frase = (c, o, t) => { strum(c, o, t, AM, .12); strum(c, o, t + .8, CM, .1); strum(c, o, t + 1.6, AM, .12); let u = t + .05; for (const [n, d] of [[76, .28], [79, .28], [81, .5], [79, .22], [76, .28], [74, .2], [72, .25], [69, .9]]) { quena(c, o, u, n, d * .95, .12); u += d; } };
+  // Fiesta de la sierra: melodía propia, rápida y en mayor, con zampoñas, quena, charango, bombo, palmas y silbidos.
+  const FA = [[79, 2], [79, 1], [81, 1], [84, 2], [81, 2], [79, 1], [76, 1], [79, 2], [76, 4], [74, 2], [74, 1], [76, 1], [79, 2], [76, 2], [74, 1], [72, 1], [74, 2], [72, 4]], FB = [[84, 2], [84, 1], [86, 1], [88, 2], [86, 2], [84, 1], [81, 1], [84, 2], [81, 4], [79, 2], [81, 1], [79, 1], [76, 2], [79, 2], [74, 1], [76, 1], [74, 2], [72, 4]];
+  const DO = [67, 72, 76, 79], SOL = [67, 71, 74, 79], FAM = [65, 69, 72, 77], LAM = [69, 72, 76, 81], BA = [DO, FAM, DO, DO, SOL, DO, SOL, DO], BB = [FAM, DO, FAM, LAM, DO, DO, SOL, DO], ESC = [60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84, 86, 88];
+  const palma = (c, o, t, v) => [0, .011, .022].forEach(x => noise(c, o, t + x, .05, v, rnd(1300, 1700), 1.3));
+  const silbo = (c, o, t) => { tone(c, o, t, 1500, .16, .07, 'sine', 2700, .02); tone(c, o, t + .2, 2700, .26, .07, 'sine', 1700, .02); };
+  S.fiesta = (c, o, t0) => {
+    const s = .112; let t = t0 + .03; silbo(c, o, t); [0, 1, 2, 3].forEach(i => { palma(c, o, t + i * 2 * s, .3); if (i > 1) strum(c, o, t + i * 2 * s, DO, .1); }); t += 8 * s;
+    [[FA, BA], [FA, BA], [FB, BB], [FB, BB]].forEach(([M, A], w) => {
+      let u = t; for (const [n, k] of M) { const d = k * s * .86; quena(c, o, u, n, d, .15); quena(c, o, u, ESC[ESC.indexOf(n) - 2], d, .06); if (w % 2) quena(c, o, u, n + 12, d, .045); u += k * s; }
+      A.forEach((ch, i) => { const b = t + i * 4 * s; strum(c, o, b, ch, .13); strum(c, o, b + 2 * s, ch, .1, true); strum(c, o, b + 3 * s, ch, .11); tone(c, o, b, 110, .18, .5, 'sine', 54); tone(c, o, b + 3 * s, 95, .1, .22, 'sine', 60); tone(c, o, b, hz(ch[0] - 24), .2, .16, 'triangle'); palma(c, o, b + 2 * s, .2); for (const k of [0, 2, 3]) noise(c, o, b + k * s, .03, .05, 6500, .8, 'highpass'); });
+      if (w === 1) silbo(c, o, u - 4 * s); t = u;
+    });
+    strum(c, o, t, DO, .16); quena(c, o, t, 84, .3, .13); tone(c, o, t, 110, .3, .5, 'sine', 50); palma(c, o, t, .35); return t + .7 - t0;
+  };
   /* salida */
   let c, out, song = null, off = false; try { off = localStorage.getItem('mg:mudo') === 'true'; } catch { }
   let fuerte = true; try { fuerte = localStorage.getItem('mg:suave') !== 'true'; } catch { }
@@ -67,7 +81,7 @@ window.SND = (() => {
   const vigila = () => { const x = c; if (!x) return; const t = x.currentTime; setTimeout(() => { if (c === x && !document.hidden && x.currentTime === t) { song = null; c = null; x.close().catch(() => {}); } }, 400); };
   const play = n => { try { if (wake() && !document.hidden) { S[n](c, out, c.currentTime + .03); vigila(); } } catch { } };
   const stop = () => { if (!song) return; const g = song; song = null; try { g.gain.cancelScheduledValues(c.currentTime); g.gain.setTargetAtTime(0, c.currentTime, .12); setTimeout(() => g.disconnect(), 900); } catch { } };
-  const music = () => { stop(); try { if (!wake()) return; const g = c.createGain(); g.gain.value = .8; g.connect(out); S.huayno(c, g, c.currentTime); song = g; vigila(); } catch { } };
+  const music = (n = 'huayno') => { stop(); try { if (!wake()) return; const g = c.createGain(); g.gain.value = .8; g.connect(out); const d = S[n](c, g, c.currentTime); song = g; vigila(); return d; } catch { } };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(); c?.suspend().catch(() => {}); } });
   document.addEventListener('touchend', () => { if (!off && !(c && c.state === 'running')) wake(); }, { capture: true, passive: true });
   return { S, play, music, stop, get off() { return off; }, mute(v) { off = v; try { v ? localStorage.setItem('mg:mudo', 'true') : localStorage.removeItem('mg:mudo'); } catch { } if (v) stop(); }, get fuerte() { return fuerte; }, silencio(v) { fuerte = v; tipo(); try { v ? localStorage.removeItem('mg:suave') : localStorage.setItem('mg:suave', 'true'); } catch { } } };

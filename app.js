@@ -137,6 +137,7 @@ function begin(mail) { email = mail; const d = G.get('data:' + mail); S = { ...c
 
 /* ejemplo: solo en memoria */
 function goDemo() {
+  if (baile) quieto();
   demo = true; st = ''; view = 'inicio'; const L = { vivienda: 1400, comida: 900, transporte: 350, servicios: 300, salud: 200, ocio: 300, compras: 300 };
   S = { ...copy(DEF), rows: [], out: [], subs: [], tras: [], metas: [], outT: [], bad: 0 }; S.cats.forEach(c => c.lim = L[c.id] || 0); S.mons.push({ c: 'USD', s: 'US$', tc: 3.75 });
   const t = today(), y = t.slice(0, 4); let k = 0;
@@ -306,7 +307,7 @@ ${fijos()}${cuotas()}
 ${G.url() && !demo ? `<div class="set row"><div>Tu hoja de Google<small>${S.bad ? `${S.bad} filas no tienen fecha o monto válido y no se cuentan` : 'Aquí se guardan todos tus datos'}</small></div><a href="${G.url()}" target="_blank" rel="noopener">Abrir</a></div>` : ''}
 ${alone ? '' : `<div class="set"><div class="row"><div>Tenerla como app<small>${prompt ? 'Queda con su ícono en tu pantalla de inicio' : ios ? 'En Safari, toca Compartir y luego «Agregar a inicio»' : 'En el menú del navegador, elige «Instalar app» o «Agregar a pantalla de inicio»'}</small></div>${prompt ? '<button class="lnk" data-a="install">Instalar</button>' : ''}</div></div>`}
 <div class="set row"><div>${demo ? 'Estás en el ejemplo' : 'Tu cuenta'}<small>${demo ? 'Nada se guarda' : esc(email)}</small></div><button class="lnk" data-a="out">${demo ? 'Salir del ejemplo' : 'Cerrar sesión'}</button></div>
-<p class="mut" style="padding-top:14px">Versión 15. Imágenes hechas con IA en Canva.</p>
+<p class="mut" style="padding-top:14px">Versión 16. Imágenes hechas con IA en Canva.</p>
 <p style="padding-top:16px"><a class="lnk" href="privacidad.html">Privacidad</a></p></div>`,
 };
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -314,7 +315,7 @@ function list() { const k = norm(q.trim()), l = order(k ? of(ym.slice(0, 4)).fil
 const GLOGO = '<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.500c3.540 0 6.710 1.220 9.210 3.600l6.850-6.850C35.900 2.380 30.470 0 24 0 14.620 0 6.510 5.380 2.560 13.220l7.980 6.190C12.430 13.720 17.740 9.500 24 9.500z"/><path fill="#4285F4" d="M46.980 24.550c0-1.570-.15-3.090-.38-4.550H24v9.020h12.940c-.58 2.960-2.260 5.480-4.780 7.180l7.730 6c4.510-4.180 7.090-10.360 7.090-17.650z"/><path fill="#FBBC05" d="M10.530 28.590c-.48-1.450-.76-2.990-.76-4.590s.27-3.140.76-4.590l-7.980-6.190C.92 16.460 0 20.120 0 24c0 3.880.92 7.540 2.560 10.780l7.970-6.190z"/><path fill="#34A853" d="M24 48c6.480 0 11.930-2.130 15.890-5.810l-7.730-6c-2.150 1.450-4.920 2.300-8.160 2.300-6.260 0-11.570-4.220-13.470-9.910l-7.980 6.190C6.510 42.620 14.620 48 24 48z"/></svg>';
 function render() {
   const top = c => { $('#bar').className = c; $('meta[name=theme-color]').content = getComputedStyle($('#bar')).backgroundColor; };
-  if (!S) { top('red'); $('#app').innerHTML = `<div class="login"><button class="pet" data-anim="llama" aria-label="Escuchar a la llama"></button><div><h1>Mi Quipu</h1><p>Anota lo que gastas y ganas. Todo se guarda en tu propia hoja de Google.</p>${msg ? `<p class="warn" role="alert">${esc(msg)}</p>` : ''}${inapp ? `<p class="warn">Google no deja entrar desde este navegador. Abre esta web en ${ios ? 'Safari' : 'Chrome'}.</p>` : ''}${CONFIG.CLIENT_ID ? `<button class="goog" data-a="login">${GLOGO}Entrar con Google</button>` : ''}<button class="alt" data-a="demo">Ver un ejemplo</button><small>Solo pide permiso para la hoja que crea. <a href="privacidad.html">Privacidad</a></small></div></div>`; pets(); return; }
+  if (!S) { top('nino'); $('#app').innerHTML = `<div class="login"><button class="pet" data-anim="nino" aria-label="Un niño teje un quipu. Escuchar su música"></button><div><h1>Mi Quipu</h1><p>Anota lo que gastas y ganas. Todo se guarda en tu propia hoja de Google.</p>${msg ? `<p class="warn" role="alert">${esc(msg)}</p>` : ''}${inapp ? `<p class="warn">Google no deja entrar desde este navegador. Abre esta web en ${ios ? 'Safari' : 'Chrome'}.</p>` : ''}${CONFIG.CLIENT_ID ? `<button class="goog" data-a="login">${GLOGO}Entrar con Google</button>` : ''}<button class="alt" data-a="demo">Ver un ejemplo</button><small>Solo pide permiso para la hoja que crea. <a href="privacidad.html">Privacidad</a></small></div></div>`; pets(); return; }
   const note = demo ? ['Datos de ejemplo. Nada se guarda.', 'out', 'Salir'] : st === 'auth' ? [waiting() ? `Tienes ${waiting()} por enviar a tu hoja.` : 'Vuelve a entrar para actualizar tu hoja.', 'login', 'Entrar'] : st === 'err' ? [msg, 'sync', 'Reintentar'] : st === 'busy' && !last && !S.rows.length ? ['Preparando tu hoja…'] : null;
   top(note ? 'gold' : view === 'inicio' ? 'red' : '');
   const id = document.activeElement?.id, sel = id === 'q' && document.activeElement.selectionStart;
@@ -333,7 +334,13 @@ async function boaGo() {
   const i = petImg('boa'); if (still) return; clearTimeout(boaT);
   try { const b = await (await fetch('arte/boa.webp')).blob(); if (boaU) URL.revokeObjectURL(boaU); i.src = boaU = URL.createObjectURL(b); boaT = setTimeout(() => i.src = 'arte/boa-llena.webp', 5950); } catch { }
 }
-const petGo = n => { if (n === 'boa') boaGo().then(() => SND.play('boa')); else SND.play(n === 'cuye' ? 'chilla' : n); };
+// En la entrada, el primer toque en cualquier parte libre pone la música (iPhone no deja que suene sola). Tocar al niño la prende y la apaga.
+let baile;
+const quieto = () => { clearTimeout(baile); baile = 0; SND.stop(); PET.nino?.classList.remove('baila'); };
+const fiesta = () => { quieto(); const d = SND.music('fiesta'); if (!d) return; petImg('nino').classList.add('baila'); baile = setTimeout(quieto, d * 1000); };
+document.addEventListener('click', e => { if (!S && !D.open && !baile && e.target.closest('.login') && !e.target.closest('button,a')) fiesta(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && baile) quieto(); });
+const petGo = n => { if (n === 'nino') baile ? quieto() : fiesta(); else if (n === 'boa') boaGo().then(() => SND.play('boa')); else SND.play(n === 'cuye' ? 'chilla' : n); };
 
 /* formularios */
 const D = $('#dlg'); let F = null;
@@ -685,7 +692,7 @@ function boot() {
   const quick = !!c || matchMedia('(prefers-reduced-motion:reduce)').matches, s = $('#splash'), end = () => { s.classList.add('out'); setTimeout(() => s.remove(), 500); };
   kid = s.querySelector('img');
   // Espera a que el dibujo cargue, sin demorar a quien tiene mala conexión.
-  s.onclick = end; if (quick) setTimeout(end, 500); else { let go = () => { go = () => {}; setTimeout(end, 3200); }; kid.complete ? go() : (kid.onload = kid.onerror = () => go(), setTimeout(() => go(), 1500)); }
+  s.onclick = () => { end(); if (!S && !G.get('email') && !baile) fiesta(); }; if (quick) setTimeout(end, 500); else { let go = () => { go = () => {}; setTimeout(end, 3200); }; kid.complete ? go() : (kid.onload = kid.onerror = () => go(), setTimeout(() => go(), 1500)); }
   if (window.DEMO) goDemo(); else boot2(c);
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.DEMO) updates();
 }
