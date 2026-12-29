@@ -97,6 +97,7 @@ ${bs.map(({ c, l, v }) => `<div class="bar ${v > l ? 'over' : ''}"><div class="r
 ${G.url() && !demo ? `<div class="set row"><div>Tu hoja de Google<small>${S.bad ? `${S.bad} filas no tienen fecha o monto válido y no se cuentan` : 'Aquí se guardan todos tus datos'}</small></div><a href="${G.url()}" target="_blank" rel="noopener">Abrir</a></div>` : ''}
 ${alone ? '' : `<div class="set"><div class="row"><div>Tenerla como app<small>${prompt ? 'Queda con su ícono en tu pantalla de inicio' : ios ? 'En Safari, toca Compartir y luego «Agregar a inicio»' : 'En el menú del navegador, elige «Instalar app» o «Agregar a pantalla de inicio»'}</small></div>${prompt ? '<button class="lnk" data-a="install">Instalar</button>' : ''}</div></div>`}
 <div class="set row"><div>${demo ? 'Estás en el ejemplo' : 'Tu cuenta'}<small>${demo ? 'Nada se guarda' : esc(email)}</small></div><button class="lnk" data-a="out">${demo ? 'Salir del ejemplo' : 'Cerrar sesión'}</button></div>
+<p class="mut" style="padding-top:14px">Versión 3</p>
 <p style="padding-top:16px"><a class="lnk" href="privacidad.html">Privacidad</a></p></div>`,
 };
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -201,6 +202,13 @@ async function boot2(c) {
   if (!email) return render();
   begin(email); render(); sync();
 }
+// Cuando hay una versión nueva, la abre sola. Espera si hay un formulario abierto o un cambio enviándose.
+function updates() {
+  const sw = navigator.serviceWorker, had = !!sw.controller; let done = false;
+  const swap = () => { if (D.open || st === 'busy' || demo) return setTimeout(swap, 1000); location.reload(); };
+  sw.addEventListener('controllerchange', () => { if (had && !done) { done = true; swap(); } });
+  sw.register('sw.js', { updateViaCache: 'none' }).then(r => { document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {});
+}
 function boot() {
   const c = G.capture(); document.querySelectorAll('.pet').forEach(e => e.innerHTML = llama());
   if (c?.error && !c.silent) msg = c.error === 'access_denied' ? 'No diste el permiso, así que no se puede crear tu hoja.' : c.error === 'scope' ? 'Falta marcar el permiso para crear tu hoja. Entra otra vez y acéptalo.' : 'Google no completó el ingreso. Inténtalo otra vez.';
@@ -210,7 +218,7 @@ function boot() {
   const quick = !!c || matchMedia('(prefers-reduced-motion:reduce)').matches, s = $('#splash'), end = () => { s.classList.add('out'); setTimeout(() => s.remove(), 500); };
   s.onclick = end; setTimeout(end, quick ? 500 : 2600);
   if (window.DEMO) goDemo(); else boot2(c);
-  if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.DEMO) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.DEMO) updates();
 }
 boot();
 }
