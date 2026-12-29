@@ -147,12 +147,12 @@ ${bs.map(({ c, l, v }) => `<div class="bar ${v > l ? 'over' : ''}"><div class="r
   ajustes: () => `<div class="pad"><h2>Ajustes</h2>
 <div class="set row"><div>Categorías y límites<small>Agrega, renombra u oculta</small></div><button class="lnk" data-a="cats">Editar</button></div>
 <div class="set row"><div>Medios de pago y tarjetas<small>${esc(S.meds.filter(m => !m.off).map(m => m.n).join(', '))}</small>${cards().map(x => `<small>${logo(x.m.n)}${esc(x.m.n)}: ${when(x).toLowerCase()}</small>`).join('')}</div><button class="lnk" data-a="meds">Editar</button></div>
-<div class="set row"><div>Sonidos<small>${SND.off ? 'Apagados' : 'Encendidos'}</small></div><button class="lnk" data-a="mute">${SND.off ? 'Encender' : 'Apagar'}</button></div>
+<div class="set row"><div>Sonidos<small>${SND.off ? 'Apagados' : 'Encendidos'}</small></div><button class="lnk" data-a="mute">${SND.off ? 'Encender' : 'Apagar'}</button></div>${SND.off ? '' : `<div class="set row"><div>Probar sonido<small>Si no lo oyes, sube el volumen con los botones del celular</small></div><button class="lnk" data-a="prueba">Escuchar</button></div>${'audioSession' in navigator ? `<div class="set row"><div>Con el iPhone en silencio<small>${SND.fuerte ? 'Suena igual. Puede pausar tu música' : 'No suena'}</small></div><button class="lnk" data-a="fuerte">${SND.fuerte ? 'Que no suene' : 'Que suene'}</button></div>` : ''}`}
 <div class="set row"><div>Monedas<small>Principal: ${esc(main().s)}${S.mons.length > 1 ? '. También ' + esc(S.mons.slice(1).map(m => m.s).join(', ')) : ''}</small></div><button class="lnk" data-a="mons">Editar</button></div>
 ${G.url() && !demo ? `<div class="set row"><div>Tu hoja de Google<small>${S.bad ? `${S.bad} filas no tienen fecha o monto válido y no se cuentan` : 'Aquí se guardan todos tus datos'}</small></div><a href="${G.url()}" target="_blank" rel="noopener">Abrir</a></div>` : ''}
 ${alone ? '' : `<div class="set"><div class="row"><div>Tenerla como app<small>${prompt ? 'Queda con su ícono en tu pantalla de inicio' : ios ? 'En Safari, toca Compartir y luego «Agregar a inicio»' : 'En el menú del navegador, elige «Instalar app» o «Agregar a pantalla de inicio»'}</small></div>${prompt ? '<button class="lnk" data-a="install">Instalar</button>' : ''}</div></div>`}
 <div class="set row"><div>${demo ? 'Estás en el ejemplo' : 'Tu cuenta'}<small>${demo ? 'Nada se guarda' : esc(email)}</small></div><button class="lnk" data-a="out">${demo ? 'Salir del ejemplo' : 'Cerrar sesión'}</button></div>
-<p class="mut" style="padding-top:14px">Versión 6</p>
+<p class="mut" style="padding-top:14px">Versión 7</p>
 <p style="padding-top:16px"><a class="lnk" href="privacidad.html">Privacidad</a></p></div>`,
 };
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -321,7 +321,7 @@ async function saveMons(btn) {
 
 /* acciones */
 const A = {
-  login: () => { if (inapp) return; G.login({ hint: email }); }, demo: goDemo, sync, mute: () => { SND.mute(!SND.off); SND.play('listo'); render(); }, add: () => entry(), cats, mons, meds,
+  login: () => { if (inapp) return; G.login({ hint: email }); }, demo: goDemo, sync, prueba: () => SND.play('ingreso'), fuerte: () => { SND.silencio(!SND.fuerte); SND.play('listo'); render(); }, mute: () => { SND.mute(!SND.off); SND.play('listo'); render(); }, add: () => entry(), cats, mons, meds,
   meds2: b => { if (b.dataset.sure !== '1' && ($('#fm').value || F.r)) { b.dataset.sure = '1'; b.textContent = 'Se cerrará este registro. Toca otra vez'; return; } D.close(); meds(); },
   nofoto: () => { F.foto = null; F.quit = true; F.src = null; drawFoto(); }, zoom: b => b.classList.toggle('big'),
   split: b => { F.sp = [{ n: '', a: '' }, { n: '', a: '' }, { n: '', a: '' }]; F.eq = true; F.otro = false; F.pop = true; SND.music(); drawSplit(); draft(); }, otro: () => { F.sp = [{ n: '', a: '' }]; F.eq = true; F.otro = true; drawSplit(); draft(); D.querySelector('[data-p]').focus(); }, nosplit: () => { F.sp = null; F.otro = false; SND.stop(); drawSplit(); draft(); }, plus: () => { if (F.sp.length < 29) F.sp.push({ n: '', a: '' }); drawSplit(); draft(); }, less: () => { F.sp.pop(); drawSplit(); draft(); }, close: () => D.close(), del: b => delMov(b), more: () => { lim += 60; $('#list').innerHTML = list(); },
@@ -362,7 +362,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S 
 addEventListener('online', () => { if (S && !demo && (S.out.length || PH.size) && !D.open) sync(); });
 
 // Un toque suave en cada botón; los que tienen sonido propio quedan fuera.
-document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled || moved) return; const d = b.dataset; if (d.a === 'add') SND.play('inti'); else if (!b.matches('.main,.bin,.mv') && !['split', 'mute'].includes(d.a) && !d.pay && !(d.card && !d.addm && !D.open)) SND.play('toca'); else if (b.matches('.mv')) SND.play('toca'); }, true);
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled || moved) return; const d = b.dataset; if (d.a === 'add') SND.play('inti'); else if (!b.matches('.main,.bin,.mv') && !['split', 'mute', 'prueba', 'fuerte'].includes(d.a) && !d.pay && !(d.card && !d.addm && !D.open)) SND.play('toca'); else if (b.matches('.mv')) SND.play('toca'); }, true);
 
 /* inicio */
 async function boot2(c) {

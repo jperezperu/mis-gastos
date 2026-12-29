@@ -33,6 +33,10 @@ window.SND = (() => {
   S.traga = (c, o, t) => { tone(c, o, t, 330, .13, .4, 'sine', 95, .015); tone(c, o, t + .15, 170, .22, .42, 'sine', 58, .02); noise(c, o, t + .02, .12, .12, 420, 2); };
   S.boa = (c, o, t) => { S.sisea(c, o, t); for (let i = 0; i < 4; i++) coin(c, o, t + 1.15 + i * .06, rnd(1800, 2900), .06, .25); S.traga(c, o, t + 1.5); };
 
+  S.moneda = (c, o, t) => coin(c, o, t, rnd(2300, 2900), .12, .45);
+  S.hilo = (c, o, t) => { noise(c, o, t, .13, .1, 2100, 1.4, 'bandpass', rnd(2600, 3600), .04); noise(c, o, t + .1, .07, .06, 3800, 1.2, 'bandpass', 2600, .03); };
+  S.nudo = (c, o, t) => { noise(c, o, t, .3, .2, 900, 1.6, 'bandpass', 3400, .05); noise(c, o, t + .34, .03, .35, 1300, 1.5); tone(c, o, t + .34, 260, .07, .25, 'triangle', 150); };
+
   /* melodía propia al estilo de un huayno: quena, charango y bombo */
   const PL = new Map; const pluck = (c, n) => { const k = n + '/' + c.sampleRate; if (PL.has(k)) return PL.get(k); const sr = c.sampleRate, N = Math.round(sr / hz(n)), L = Math.round(sr * .7), b = c.createBuffer(1, L, sr), d = b.getChannelData(0), r = Array.from({ length: N }, () => Math.random() * 2 - 1); let p = 0; for (let i = 0; i < L; i++) { const q = (p + 1) % N; d[i] = r[p]; r[p] = (r[p] * .52 + r[q] * .48) * .993; p = q; } PL.set(k, b); return b; };
   const strum = (c, o, t, ns, v, up) => (up ? [...ns].reverse() : ns).forEach((n, i) => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = pluck(c, n); g.gain.value = v; s.connect(g); g.connect(o); s.start(t + i * .009); });
@@ -41,16 +45,24 @@ window.SND = (() => {
   const AM = [69, 72, 76, 81], CM = [67, 72, 76, 79], GM = [67, 71, 74, 79], HA = [AM, AM, CM, AM, CM, GM, AM, AM], HB = [CM, CM, CM, CM, GM, CM, AM, AM];
   S.huayno = (c, o, t0) => { const s = .148; let t = t0 + .03; for (const [M, A] of [[MA, HA], [MA, HA], [MB, HB], [MB, HB]]) { let u = t; for (const [n, k] of M) { quena(c, o, u, n + 12, k * s * .96, .13); u += k * s; } A.forEach((ch, i) => { const b = t + i * 4 * s; strum(c, o, b, ch, .13); strum(c, o, b + 2 * s, ch, .09, true); strum(c, o, b + 3 * s, ch, .1); tone(c, o, b, 105, .2, .5, 'sine', 52); tone(c, o, b + 2 * s, 170, .05, .13, 'triangle', 120); tone(c, o, b + 3 * s, 170, .05, .1, 'triangle', 120); }); t = u; } return t - t0; };
 
+  S.frase = (c, o, t) => { strum(c, o, t, AM, .12); strum(c, o, t + .8, CM, .1); strum(c, o, t + 1.6, AM, .12); let u = t + .05; for (const [n, d] of [[76, .28], [79, .28], [81, .5], [79, .22], [76, .28], [74, .2], [72, .25], [69, .9]]) { quena(c, o, u, n, d * .95, .12); u += d; } };
   /* salida */
   let c, out, song = null, off = false; try { off = localStorage.getItem('mg:mudo') === 'true'; } catch { }
+  let fuerte = true; try { fuerte = localStorage.getItem('mg:suave') !== 'true'; } catch { }
+  // En iPhone, «playback» suena aunque el interruptor esté en silencio; «ambient» lo respeta.
+  const tipo = () => { try { if (navigator.audioSession) navigator.audioSession.type = fuerte ? 'playback' : 'ambient'; } catch { } };
   const wake = () => {
     if (off) return null; const A = window.AudioContext || window.webkitAudioContext; if (!A) return null;
-    if (!c) { try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; c = new A; } catch { return null; } const k = c.createDynamicsCompressor(); out = c.createGain(); out.gain.value = .75; out.connect(k); k.connect(c.destination); }
+    if (c?.state === 'closed') c = null;
+    if (!c) { try { tipo(); c = new A; } catch { return null; } const k = c.createDynamicsCompressor(); out = c.createGain(); out.gain.value = 1; out.connect(k); k.connect(c.destination); }
     if (c.state !== 'running') c.resume().catch(() => {}); return c;
   };
-  const play = n => { try { if (wake() && !document.hidden) S[n](c, out, c.currentTime + .01); } catch { } };
+  // Al volver a la app, iOS a veces deja el audio trabado: si el reloj no avanza, se crea otro en el siguiente toque.
+  const vigila = () => { const x = c; if (!x) return; const t = x.currentTime; setTimeout(() => { if (c === x && !document.hidden && x.currentTime === t) { song = null; c = null; x.close().catch(() => {}); } }, 400); };
+  const play = n => { try { if (wake() && !document.hidden) { S[n](c, out, c.currentTime + .03); vigila(); } } catch { } };
   const stop = () => { if (!song) return; const g = song; song = null; try { g.gain.cancelScheduledValues(c.currentTime); g.gain.setTargetAtTime(0, c.currentTime, .12); setTimeout(() => g.disconnect(), 900); } catch { } };
-  const music = () => { stop(); try { if (!wake()) return; const g = c.createGain(); g.gain.value = .8; g.connect(out); S.huayno(c, g, c.currentTime); song = g; } catch { } };
+  const music = () => { stop(); try { if (!wake()) return; const g = c.createGain(); g.gain.value = .8; g.connect(out); S.huayno(c, g, c.currentTime); song = g; vigila(); } catch { } };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(); c?.suspend().catch(() => {}); } });
-  return { S, play, music, stop, get off() { return off; }, mute(v) { off = v; try { v ? localStorage.setItem('mg:mudo', 'true') : localStorage.removeItem('mg:mudo'); } catch { } if (v) stop(); } };
+  document.addEventListener('touchend', () => { if (!off && !(c && c.state === 'running')) wake(); }, { capture: true, passive: true });
+  return { S, play, music, stop, get off() { return off; }, mute(v) { off = v; try { v ? localStorage.setItem('mg:mudo', 'true') : localStorage.removeItem('mg:mudo'); } catch { } if (v) stop(); }, get fuerte() { return fuerte; }, silencio(v) { fuerte = v; tipo(); try { v ? localStorage.removeItem('mg:suave') : localStorage.setItem('mg:suave', 'true'); } catch { } } };
 })();
