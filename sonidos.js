@@ -1,0 +1,56 @@
+// Sonidos y música hechos aquí con Web Audio. No usa grabaciones de nadie.
+window.SND = (() => {
+  const S = {}, rnd = (a, b) => a + Math.random() * (b - a), hz = n => 440 * 2 ** ((n - 69) / 12);
+  const env = (c, o, t, a, d, v) => { const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(v, .0002), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); g.connect(o); return g; };
+  function tone(c, o, t, f, d, v, type = 'sine', f2 = f, a = .004) { const x = c.createOscillator(); x.type = type; x.frequency.setValueAtTime(f, t); if (f2 !== f) x.frequency.exponentialRampToValueAtTime(f2, t + a + d); x.connect(env(c, o, t, a, d, v)); x.start(t); x.stop(t + a + d + .05); return x; }
+  const NB = new WeakMap; const nbuf = c => { let b = NB.get(c); if (!b) { b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; NB.set(c, b); } return b; };
+  function noise(c, o, t, d, v, f, q = 1, type = 'bandpass', f2 = f, a = .003) { const s = c.createBufferSource(), b = c.createBiquadFilter(); s.buffer = nbuf(c); s.loop = true; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); if (f2 !== f) b.frequency.exponentialRampToValueAtTime(f2, t + a + d); s.connect(b); b.connect(env(c, o, t, a, d, v)); s.start(t, Math.random()); s.stop(t + a + d + .05); }
+  const coin = (c, o, t, f, v, d = .5) => [[1, 1], [2.76, .5], [5.4, .25], [1.51, .3]].forEach(([k, m]) => tone(c, o, t, f * k, d / Math.sqrt(k), v * m, 'sine', f * k, .001));
+
+  S.toca = (c, o, t) => { tone(c, o, t, 520, .05, .13, 'triangle', 380); noise(c, o, t, .015, .1, 2600, 1.5); };
+  S.inti = (c, o, t) => [69, 72, 74, 76, 81].forEach((n, i) => { tone(c, o, t + i * .05, hz(n), .5, .1, 'triangle'); tone(c, o, t + i * .05, hz(n + 12), .3, .035); });
+  // Caja registradora: «ka», cajón y «ching».
+  S.ingreso = (c, o, t) => { noise(c, o, t, .05, .5, 1700, 1.2); tone(c, o, t, 190, .06, .3, 'square', 90); noise(c, o, t + .07, .07, .28, 3200, 1); for (const f of [2093, 2637, 3136]) { coin(c, o, t + .15, f, .15, 1.3); } for (let i = 0; i < 7; i++) coin(c, o, t + .28 + i * .07 + rnd(0, .02), rnd(2600, 4300), .05, .3); };
+  // Lo contrario: monedas que se caen, cada vez más grave, y se van.
+  S.gasto = (c, o, t) => { let x = 0, gap = .2; [1900, 1650, 1400, 1180, 980, 820].forEach((f, i) => { coin(c, o, t + x, f, .17 * .87 ** i, .34); noise(c, o, t + x, .012, .12, 3400, 1); x += gap; gap *= .76; }); tone(c, o, t + x + .04, 300, .34, .2, 'triangle', 105, .02); };
+  S.cobro = (c, o, t) => { coin(c, o, t, 1980, .17, .45); coin(c, o, t + .1, 2640, .19, .9); };
+  S.borra = (c, o, t) => { for (let i = 0; i < 6; i++) noise(c, o, t + i * .035 + rnd(0, .015), .035, .22, rnd(1600, 4200), 1.2); tone(c, o, t + .25, 150, .13, .4, 'sine', 62); };
+  S.desliza = (c, o, t) => noise(c, o, t, .13, .13, 700, .9, 'bandpass', 2600, .03);
+  S.listo = (c, o, t) => { tone(c, o, t, hz(76), .16, .13, 'triangle'); tone(c, o, t + .09, hz(81), .35, .13, 'triangle'); };
+  S.error = (c, o, t) => { tone(c, o, t, 235, .14, .22, 'triangle', 215); tone(c, o, t + .15, 175, .25, .22, 'triangle', 150); };
+  S.foto = (c, o, t) => { noise(c, o, t, .025, .4, 2800, 1); noise(c, o, t + .08, .04, .32, 1800, 1); };
+
+  /* animales: cada uno suena a lo que hace */
+  const crunch = (c, o, t, v = .3, lo = 900) => { for (let i = 0; i < 5; i++) noise(c, o, t + i * .011 + rnd(0, .006), rnd(.008, .022), v * rnd(.5, 1), rnd(lo, lo * 4.5), 2); };
+  const wheek = (c, o, t, d, f, f2, v) => { const x = c.createOscillator(), y = c.createOscillator(), m = c.createGain(), h = c.createGain(), g = env(c, o, t, .03, d, v); x.type = 'sine'; y.type = 'triangle'; h.gain.value = .3; m.gain.value = 45; const l = c.createOscillator(); l.frequency.value = 27; l.connect(m); m.connect(x.frequency); for (const [q, k] of [[x, 1], [y, 2]]) { q.frequency.setValueAtTime(f * k, t); q.frequency.exponentialRampToValueAtTime(f2 * k, t + d * .7); q.frequency.exponentialRampToValueAtTime(f2 * .9 * k, t + d); } x.connect(g); y.connect(h); h.connect(g); for (const q of [x, y, l]) { q.start(t); q.stop(t + d + .1); } };
+  S.masca = (c, o, t) => crunch(c, o, t);
+  S.chilla = (c, o, t) => { wheek(c, o, t, .2, 850, 1500, .16); wheek(c, o, t + .26, .34, 950, 2350, .2); };
+  S.cuy = (c, o, t) => { S.chilla(c, o, t); for (let i = 0; i < 9; i++) crunch(c, o, t + .85 + i * .2, .28); };
+  S.tararea = (c, o, t, d = .9) => { const x = c.createOscillator(), l = c.createOscillator(), m = c.createGain(), b = c.createBiquadFilter(), b2 = c.createBiquadFilter(), g = env(c, o, t, .16, d, .42); x.type = 'sawtooth'; for (const [k, f] of [[0, 170], [.3, 236], [.62, 222], [1, 150]]) k ? x.frequency.linearRampToValueAtTime(f, t + (d + .16) * k) : x.frequency.setValueAtTime(f, t); l.frequency.value = 6.5; m.gain.value = 5; l.connect(m); m.connect(x.frequency); b.type = 'lowpass'; b.frequency.value = 520; b.Q.value = 3; b2.type = 'peaking'; b2.frequency.value = 270; b2.gain.value = 9; x.connect(b); b.connect(b2); b2.connect(g); x.start(t); l.start(t); x.stop(t + d + .3); l.stop(t + d + .3); };
+  S.rumia = (c, o, t) => { noise(c, o, t, .07, .24, 620, 1.3, 'bandpass', 380, .02); crunch(c, o, t + .02, .1, 700); };
+  S.llama = (c, o, t) => { S.tararea(c, o, t); for (let i = 0; i < 5; i++) S.rumia(c, o, t + 1.25 + i * .42); };
+  S.sisea = (c, o, t, d = .9) => { noise(c, o, t, d, .3, 5200, .8, 'bandpass', 6900, .12); noise(c, o, t, d, .13, 3000, .7, 'highpass', 4200, .15); };
+  S.traga = (c, o, t) => { tone(c, o, t, 330, .13, .4, 'sine', 95, .015); tone(c, o, t + .15, 170, .22, .42, 'sine', 58, .02); noise(c, o, t + .02, .12, .12, 420, 2); };
+  S.boa = (c, o, t) => { S.sisea(c, o, t); for (let i = 0; i < 4; i++) coin(c, o, t + 1.15 + i * .06, rnd(1800, 2900), .06, .25); S.traga(c, o, t + 1.5); };
+
+  /* melodía propia al estilo de un huayno: quena, charango y bombo */
+  const PL = new Map; const pluck = (c, n) => { const k = n + '/' + c.sampleRate; if (PL.has(k)) return PL.get(k); const sr = c.sampleRate, N = Math.round(sr / hz(n)), L = Math.round(sr * .7), b = c.createBuffer(1, L, sr), d = b.getChannelData(0), r = Array.from({ length: N }, () => Math.random() * 2 - 1); let p = 0; for (let i = 0; i < L; i++) { const q = (p + 1) % N; d[i] = r[p]; r[p] = (r[p] * .52 + r[q] * .48) * .993; p = q; } PL.set(k, b); return b; };
+  const strum = (c, o, t, ns, v, up) => (up ? [...ns].reverse() : ns).forEach((n, i) => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = pluck(c, n); g.gain.value = v; s.connect(g); g.connect(o); s.start(t + i * .009); });
+  function quena(c, o, t, n, d, v) { const x = c.createOscillator(), y = c.createOscillator(), l = c.createOscillator(), m = c.createGain(), h = c.createGain(), g = c.createGain(), f = hz(n); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + .035); g.gain.setValueAtTime(v * .85, t + Math.max(.05, d - .06)); g.gain.linearRampToValueAtTime(.0001, t + d + .03); y.type = 'triangle'; h.gain.value = .28; x.frequency.setValueAtTime(f * .955, t); x.frequency.exponentialRampToValueAtTime(f, t + .045); y.frequency.value = f; l.frequency.value = 5.4; m.gain.setValueAtTime(0, t); m.gain.linearRampToValueAtTime(d > .3 ? f * .011 : 0, t + Math.min(d, .4)); l.connect(m); m.connect(x.frequency); m.connect(y.frequency); x.connect(g); y.connect(h); h.connect(g); g.connect(o); for (const q of [x, y, l]) { q.start(t); q.stop(t + d + .08); } noise(c, o, t, Math.min(d, .25), v * .3, f * 2, 3); }
+  const MA = [[69, 2], [72, 1], [74, 1], [76, 4], [79, 2], [76, 1], [74, 1], [72, 2], [69, 2], [72, 2], [74, 1], [72, 1], [69, 2], [67, 2], [69, 8]], MB = [[76, 2], [79, 1], [81, 1], [79, 4], [76, 2], [74, 1], [76, 1], [72, 4], [74, 2], [76, 1], [74, 1], [72, 2], [69, 2], [69, 8]];
+  const AM = [69, 72, 76, 81], CM = [67, 72, 76, 79], GM = [67, 71, 74, 79], HA = [AM, AM, CM, AM, CM, GM, AM, AM], HB = [CM, CM, CM, CM, GM, CM, AM, AM];
+  S.huayno = (c, o, t0) => { const s = .148; let t = t0 + .03; for (const [M, A] of [[MA, HA], [MA, HA], [MB, HB], [MB, HB]]) { let u = t; for (const [n, k] of M) { quena(c, o, u, n + 12, k * s * .96, .13); u += k * s; } A.forEach((ch, i) => { const b = t + i * 4 * s; strum(c, o, b, ch, .13); strum(c, o, b + 2 * s, ch, .09, true); strum(c, o, b + 3 * s, ch, .1); tone(c, o, b, 105, .2, .5, 'sine', 52); tone(c, o, b + 2 * s, 170, .05, .13, 'triangle', 120); tone(c, o, b + 3 * s, 170, .05, .1, 'triangle', 120); }); t = u; } return t - t0; };
+
+  /* salida */
+  let c, out, song = null, off = false; try { off = localStorage.getItem('mg:mudo') === 'true'; } catch { }
+  const wake = () => {
+    if (off) return null; const A = window.AudioContext || window.webkitAudioContext; if (!A) return null;
+    if (!c) { try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; c = new A; } catch { return null; } const k = c.createDynamicsCompressor(); out = c.createGain(); out.gain.value = .75; out.connect(k); k.connect(c.destination); }
+    if (c.state !== 'running') c.resume().catch(() => {}); return c;
+  };
+  const play = n => { try { if (wake() && !document.hidden) S[n](c, out, c.currentTime + .01); } catch { } };
+  const stop = () => { if (!song) return; const g = song; song = null; try { g.gain.cancelScheduledValues(c.currentTime); g.gain.setTargetAtTime(0, c.currentTime, .12); setTimeout(() => g.disconnect(), 900); } catch { } };
+  const music = () => { stop(); try { if (!wake()) return; const g = c.createGain(); g.gain.value = .8; g.connect(out); S.huayno(c, g, c.currentTime); song = g; } catch { } };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(); c?.suspend().catch(() => {}); } });
+  return { S, play, music, stop, get off() { return off; }, mute(v) { off = v; try { v ? localStorage.setItem('mg:mudo', 'true') : localStorage.removeItem('mg:mudo'); } catch { } if (v) stop(); } };
+})();

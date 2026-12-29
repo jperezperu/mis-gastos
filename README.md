@@ -1,4 +1,4 @@
-# Mis gastos
+# Mi Quipu
 
 Web para registrar gastos e ingresos. Cada persona entra con su cuenta de Google y sus datos quedan en una hoja de cálculo de su propio Drive. No hay servidor ni base de datos.
 

@@ -8,7 +8,7 @@ window.G = (() => {
     [MOV]: ['Fecha', 'Tipo', 'Categoría', 'Monto', 'Moneda', 'Tipo de cambio', 'Total', 'Nota', 'ID', 'ID categoría', 'Medio de pago', 'Cuenta completa', 'Por cobrar', 'Foto'],
     [CAT]: ['ID', 'Nombre', 'Tipo', 'Límite mensual', 'Oculta'],
     [MON]: ['Código', 'Símbolo', 'Tipo de cambio', 'Principal'],
-    [MED]: ['ID', 'Nombre', 'Oculto'],
+    [MED]: ['ID', 'Nombre', 'Oculto', 'Día de pago', 'Pagada hasta'],
   };
   const NAME = { [MOV]: 'Movimientos', [CAT]: 'Categorías', [MON]: 'Monedas', [MED]: 'Medios de pago' };
   const get = k => { try { return JSON.parse(localStorage.getItem('mg:' + k)); } catch { return null; } };
@@ -61,7 +61,7 @@ window.G = (() => {
   const cell = v => ({ userEnteredValue: typeof v === 'number' ? { numberValue: v } : { stringValue: String(v ?? '') } });
   const catRow = c => [c.id, c.n, c.t === 'ingreso' ? 'Ingreso' : 'Gasto', c.lim || '', c.off ? 'Sí' : ''];
   const monRow = (m, i) => [m.c, m.s, i ? m.tc : 1, i ? '' : 'Sí'];
-  const medRow = m => [m.id, m.n, m.off ? 'Sí' : ''];
+  const medRow = m => [m.id, m.n, m.off ? 'Sí' : '', m.dia || '', m.pag ? serial(m.pag) : ''];
   let doc = null, tab = {}; // id de la hoja de cálculo y nombre actual de cada pestaña
   const ref = (id, a1) => `'${tab[id].replace(/'/g, "''")}'!${a1}`;
   const values = (r, q = '') => `${SHEETS}/${doc}/values/${encodeURIComponent(r)}${q}`;
@@ -70,14 +70,19 @@ window.G = (() => {
     const q = encodeURIComponent("appProperties has { key='app' and value='mis-gastos' } and trashed=false");
     let f = (await api(`${DRIVE}/files?q=${q}&orderBy=createdTime&pageSize=10&fields=files(id)`)).files[0]?.id, fresh = false;
     if (!f) { const last = get('doc:' + email); if (last) { const x = await api(`${DRIVE}/files/${last}?fields=id,trashed`).catch(e => { if (e.code !== 'gone') throw e; }); if (x && !x.trashed) f = x.id; } }
-    if (!f) { f = (await api(`${DRIVE}/files?fields=id`, { name: 'Mis gastos', mimeType: 'application/vnd.google-apps.spreadsheet', appProperties: { app: 'mis-gastos' } })).id; fresh = true; }
+    if (!f) { f = (await api(`${DRIVE}/files?fields=id`, { name: 'Mi Quipu', mimeType: 'application/vnd.google-apps.spreadsheet', appProperties: { app: 'mis-gastos' } })).id; fresh = true; }
     doc = f; put('doc:' + email, f);
     const meta = (await api(`${SHEETS}/${doc}?fields=sheets.properties(sheetId,title,gridProperties.columnCount)`)).sheets.map(s => s.properties);
     tab = {}; meta.forEach(p => { if (HEAD[p.sheetId]) tab[p.sheetId] = p.title; });
     const miss = [MOV, CAT, MON, MED].filter(i => !tab[i]);
-    if (!miss.length) return;
+    // La pestaña de la versión 5 tenía tres columnas: le suma las dos de las tarjetas.
+    const short = tab[MED] && meta.find(p => p.sheetId === MED).gridProperties.columnCount === 3;
+    if (!miss.length && !short) return;
     if (miss.length < 4 && miss.includes(MOV)) throw err('columns');
     const rq = [];
+    if (short) rq.push({ appendDimension: { sheetId: MED, dimension: 'COLUMNS', length: 2 } },
+      { updateCells: { start: { sheetId: MED, rowIndex: 0, columnIndex: 3 }, fields: 'userEnteredValue', rows: [{ values: HEAD[MED].slice(3).map(cell) }] } },
+      { repeatCell: { range: { sheetId: MED, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true } } }, fields: 'userEnteredFormat.textFormat.bold' } });
     // Hojas creadas antes de la versión 5: suma cuatro columnas después de la J, sin mover ni borrar nada.
     // Va en el mismo envío que crea «Medios de pago», así que se hace todo o nada, y una sola vez.
     if (tab[MOV] && miss.includes(MED)) {
@@ -109,7 +114,7 @@ window.G = (() => {
   }
 
   async function load() {
-    const rs = [ref(MOV, 'A1:N'), ref(CAT, 'A1:E'), ref(MON, 'A1:D'), ref(MED, 'A1:C')].map(r => 'ranges=' + encodeURIComponent(r)).join('&');
+    const rs = [ref(MOV, 'A1:N'), ref(CAT, 'A1:E'), ref(MON, 'A1:D'), ref(MED, 'A1:E')].map(r => 'ranges=' + encodeURIComponent(r)).join('&');
     const v = (await api(`${SHEETS}/${doc}/values:batchGet?${rs}&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER`)).valueRanges.map(x => x.values || []);
     [MOV, CAT, MON, MED].forEach((id, i) => { if (HEAD[id].some((h, c) => (v[i][0] || [])[c] !== h)) throw err('columns'); });
     const n = x => typeof x === 'number' && isFinite(x) ? x : 0, s = x => String(x ?? '').trim();
@@ -117,7 +122,7 @@ window.G = (() => {
     let mons = v[2].slice(1).filter(r => s(r[0])).map(r => ({ c: s(r[0]), s: s(r[1]) || s(r[0]), tc: n(r[2]), main: !!s(r[3]) }));
     mons = [...mons.filter(m => m.main).slice(0, 1), ...mons.filter(m => !m.main && m.tc > 0)].map(({ c, s, tc, main }) => ({ c, s, tc: main ? 1 : tc }));
     if (!mons.length) throw err('columns');
-    const meds = v[3].slice(1).filter(r => s(r[1])).map((r, i) => ({ id: s(r[0]) || 'fila' + i, n: s(r[1]), off: !!s(r[2]) }));
+    const meds = v[3].slice(1).filter(r => s(r[1])).map((r, i) => ({ id: s(r[0]) || 'fila' + i, n: s(r[1]), off: !!s(r[2]), dia: n(r[3]) >= 1 && n(r[3]) <= 31 ? Math.floor(n(r[3])) : 0, pag: unserial(r[4]) }));
     let bad = 0; const seen = new Set(), rows = [];
     v[0].slice(1).forEach((r, i) => {
       if (!r.some(x => s(x))) return;
@@ -166,7 +171,7 @@ window.G = (() => {
     if (dir) return dir;
     const q = encodeURIComponent("appProperties has { key='app' and value='mis-gastos-fotos' } and trashed=false");
     dir = (await api(`${DRIVE}/files?q=${q}&orderBy=createdTime&pageSize=1&fields=files(id)`)).files[0]?.id
-      || (await api(`${DRIVE}/files?fields=id`, { name: 'Mis gastos (fotos)', mimeType: 'application/vnd.google-apps.folder', appProperties: { app: 'mis-gastos-fotos' } })).id;
+      || (await api(`${DRIVE}/files?fields=id`, { name: 'Mi Quipu (fotos)', mimeType: 'application/vnd.google-apps.folder', appProperties: { app: 'mis-gastos-fotos' } })).id;
     return dir;
   }
   async function upload(jpg, name) {

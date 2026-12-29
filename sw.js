@@ -1,5 +1,5 @@
 // Guarda solo los archivos de la web para que abra sin conexión. Nunca toca datos de Google.
-const C = 'mis-gastos-v5', F = ['./', 'styles.css', 'config.js', 'llama.js', 'animales.js', 'minka.js', 'google.js', 'app.js', 'figtree.woff2', 'manifest.webmanifest', 'icons/icon-192.png', 'privacidad.html'];
+const C = 'mis-gastos-v6', F = ['./', 'styles.css', 'config.js', 'llama.js', 'animales.js', 'minka.js', 'sonidos.js', 'logos/bcp.svg', 'logos/scotiabank.svg', 'google.js', 'app.js', 'figtree.woff2', 'manifest.webmanifest', 'icons/icon-192.png', 'privacidad.html'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(F.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('mis-gastos-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
