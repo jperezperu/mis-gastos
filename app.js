@@ -130,10 +130,18 @@ async function sync() {
   if (demo) return;
   if (!G.token()) { st = 'auth'; return render(); }
   st = 'busy'; render();
-  try { await queue(async () => { if (!open) { await G.open(email, DEF); open = true; } await flush(); }); st = ''; msg = ''; }
+  try { await queue(async () => { if (!open) { await G.open(email, DEF); open = true; } await flush(); }); st = ''; msg = ''; ropaSync(); }
   catch (e) { if (e.code === 'gone') open = false; st = e.code === 'auth' ? 'auth' : 'err'; msg = say(e); }
   render();
 }
+// Ropa y pelaje de la llama. «p» marca lo que falta mandar a Google; si no falta nada, vale lo que diga la hoja. Si falla, se reintenta en la próxima conexión.
+let ropaDemo = '', ropaCola = Promise.resolve(); const ropa = () => demo ? ropaDemo : G.get('llama:' + email)?.v || '';
+const ropaSync = () => ropaCola = ropaCola.then(async () => {
+  if (demo || !email || !open || !G.token()) return; const k = 'llama:' + email, a = G.get(k);
+  if (a?.p) { await G.setLlama(a.v); if (G.get(k)?.v === a.v) G.put(k, a.v ? { v: a.v } : null); return; }
+  const v = ROPERO.texto(ROPERO.lee(await G.llama())), b = G.get(k); if (k !== 'llama:' + email || b?.p || v === (b?.v || '')) return; G.put(k, v ? { v } : null); if (view === 'inicio' && !demo) render();
+}).catch(() => {});
+const vestir = () => ROPERO.abre(ropa(), v => { SND.play('listo'); if (v === ropa()) return; if (demo) ropaDemo = v; else { G.put('llama:' + email, { v, p: 1 }); ropaSync(); } render(); });
 async function online(f) { if (demo) return; if (!G.token()) throw Object.assign(new Error, { code: 'auth' }); await queue(async () => { if (!open) { await G.open(email, DEF); open = true; } await f(await G.load()); await pull(); }); st = ''; }
 function begin(mail) { email = mail; const d = G.get('data:' + mail); S = { ...copy(DEF), ...d, rows: d?.rows || [], subs: d?.subs || [], tras: d?.tras || [], metas: d?.metas || [], outT: G.get('outt:' + mail) || [], out: G.get('out:' + mail) || [], bad: d?.bad || 0 }; loadPH(mail).then(() => { if (PH.size && S && !demo && st !== 'busy' && G.token()) sync(); }); }
 
@@ -296,7 +304,7 @@ PC.addEventListener('change', () => { render(); });
 const V = {
   inicio() {
     const r = of(ym), a = sum(r, 'ingreso'), g = sum(r, 'gasto'), n = a - g, l = order(r);
-    return `<section class="hero">${mes()}<div class="fig">${n < 0 ? 'Gastaste de más' : 'Te queda este mes'}<b>${esc(money(Math.abs(n)))}</b>${alDia() ? `<span class="dia">${esc(alDia())}</span>` : ''}</div><button class="pet" data-anim="llama" aria-label="Escuchar a la llama"></button><div class="weave"></div></section>
+    return `<section class="hero">${mes()}<div class="fig">${n < 0 ? 'Gastaste de más' : 'Te queda este mes'}<b>${esc(money(Math.abs(n)))}</b>${alDia() ? `<span class="dia">${esc(alDia())}</span>` : ''}</div><button class="pet" data-anim="llama" aria-label="Escuchar a la llama"></button><button class="vest" data-a="ropa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.6 6.4a2.4 2.4 0 1 1 3.5 2.1c-.7.4-1.1.8-1.1 1.6v.6l8.3 5.2c1.3.8.7 2.6-.8 2.6H4.5c-1.5 0-2.1-1.8-.8-2.6L12 10.7"/></svg>Vestir</button><div class="weave"></div></section>
 <div class="pad">${col(`${askCards()}${cards().filter(x => x.k <= 5).map(x => `<div class="tc ${x.k < 0 ? 'late' : ''}">${tag(x.m.n)}<span><b>Paga tu tarjeta</b><small>${when(x)}</small></span><button data-card="${esc(x.m.id)}">Ya la pagué</button></div>`).join('')}<div class="duo"><div><small>Ingresos</small><b>${esc(money(a))}</b></div><div><small>Gastos</small><b>${esc(money(g))}</b></div><div><small>Acumulado</small><b>${esc(money(acum(ym)))}</b></div></div>
 ${cuentas()}
 `, `<div class="sec row"><h2>Movimientos</h2><button class="lnk" data-v="movs">Ver todos</button></div>${l.slice(0, PC.matches ? 10 : 6).map(item).join('') || '<p class="mut" style="padding:14px 0">Nada registrado este mes. Toca el Inti para empezar.</p>'}`)}</div>`;
@@ -368,7 +376,7 @@ function mejora(n) {
   h.onload = () => { grande[n] = true; const i = PET[n]; if (i && !i.src.startsWith('blob:')) i.src = f; }; h.onerror = () => { delete grande[n]; }; h.src = f;
 }
 const petImg = n => { PET[n] ??= Object.assign(new Image, { alt: '', decoding: 'async', src: `arte/${n}${still ? '-q' : ''}.webp`, draggable: false }); mejora(n); return PET[n]; };
-const pets = () => document.querySelectorAll('#app .pet').forEach(b => b.append(petImg(b.dataset.anim)));
+const pets = () => document.querySelectorAll('#app .pet').forEach(b => b.append(b.dataset.anim === 'llama' && ropa() ? ROPERO.pet(ropa(), petImg('llama')) : petImg(b.dataset.anim)));
 // La boa se traga al cuy una vez y luego queda con la barriga moviéndose. Un archivo nuevo en memoria la hace empezar desde el inicio.
 let boaT, boaU;
 async function boaGo() {
@@ -693,14 +701,14 @@ async function saveMons(btn) {
 
 /* acciones */
 const A = {
-  login: () => { if (inapp) return; G.login({ hint: email }); }, demo: goDemo, nmeta: () => nmeta(), emeta: () => nmeta(F.m), bmeta: borraMeta, sacar: () => aporte(true), sync, prueba: () => SND.play('ingreso'), fuerte: () => { SND.silencio(!SND.fuerte); SND.play('listo'); render(); }, sintc: () => { G.put('sintc', true); render(); }, contc: b => addCards(b), pausa, finsub, mute: () => { SND.mute(!SND.off); SND.play('listo'); render(); }, add: () => entry(), cats, mons, meds, nums, pase, pagar: () => pagar(F.m.id), solo: b => { const id = F.m.id; D.close(); payCard(id, null, b); },
+  login: () => { if (inapp) return; G.login({ hint: email }); }, demo: goDemo, ropa: vestir, nmeta: () => nmeta(), emeta: () => nmeta(F.m), bmeta: borraMeta, sacar: () => aporte(true), sync, prueba: () => SND.play('ingreso'), fuerte: () => { SND.silencio(!SND.fuerte); SND.play('listo'); render(); }, sintc: () => { G.put('sintc', true); render(); }, contc: b => addCards(b), pausa, finsub, mute: () => { SND.mute(!SND.off); SND.play('listo'); render(); }, add: () => entry(), cats, mons, meds, nums, pase, pagar: () => pagar(F.m.id), solo: b => { const id = F.m.id; D.close(); payCard(id, null, b); },
   nofoto: () => { F.foto = null; F.quit = true; F.src = null; drawFoto(); }, zoom: b => b.classList.toggle('big'),
   split: b => { F.sp = [{ n: '', a: '' }, { n: '', a: '' }, { n: '', a: '' }]; F.eq = true; F.otro = false; F.pop = true; SND.music(); drawSplit(); draft(); }, otro: () => { F.sp = [{ n: '', a: '' }]; F.eq = true; F.otro = true; drawSplit(); draft(); D.querySelector('[data-p]').focus(); }, nosplit: () => { F.sp = null; F.otro = false; SND.stop(); drawSplit(); draft(); }, plus: () => { if (F.sp.length < 29) F.sp.push({ n: '', a: '' }); drawSplit(); draft(); }, less: () => { F.sp.pop(); drawSplit(); draft(); }, close: () => D.close(), del: b => delMov(b), more: () => { lim += 60; $('#list').innerHTML = list(); },
   install: async () => { const p = prompt; prompt = null; await p.prompt(); render(); },
   out: () => {
     if (demo) { demo = false; S = null; msg = ''; boot2(); return; }
     const left = waiting() + PH.size; if (left && !A.sure) { A.sure = true; toast(`Tienes ${left} sin enviar a tu hoja y se perderían. Toca otra vez para cerrar sesión.`); return; }
-    A.sure = false; ['data:' + email, 'out:' + email, 'outt:' + email, 'token', 'email', 'draft'].forEach(k => G.put(k, null)); [...PH].forEach(id => delPH(id).catch(() => {})); S = null; email = ''; open = false; msg = ''; last = 0; view = 'inicio'; render();
+    A.sure = false; ['llama:' + email, 'data:' + email, 'out:' + email, 'outt:' + email, 'token', 'email', 'draft'].forEach(k => G.put(k, null)); [...PH].forEach(id => delPH(id).catch(() => {})); S = null; email = ''; open = false; msg = ''; last = 0; view = 'inicio'; render();
   },
 };
 // Deslizar a la derecha muestra el tachito.
@@ -730,10 +738,10 @@ D.addEventListener('close', () => { SND.stop(); urls.splice(0).forEach(u => URL.
 D.addEventListener('cancel', e => { if (D.querySelector('.main')?.disabled) e.preventDefault(); });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; if (S && view === 'ajustes') render(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S && !demo && !D.open && Date.now() - last > 60000 && st !== 'busy') sync(); });
-addEventListener('online', () => { if (S && !demo && (waiting() || PH.size) && !D.open) sync(); });
+addEventListener('online', () => { if (S && !demo && (waiting() || PH.size || G.get('llama:' + email)?.p) && !D.open) sync(); });
 
 // Un toque suave en cada botón; los que tienen sonido propio quedan fuera.
-document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled || moved) return; const d = b.dataset; if (d.a === 'add') SND.play('inti'); else if (!b.matches('.main,.bin,.mv') && !['split', 'mute', 'prueba', 'fuerte'].includes(d.a) && !d.pay && !d.anim && d.v !== 'reporte' && d.cob == null && !(d.card && !d.addm && !D.open)) SND.play('toca'); else if (b.matches('.mv')) SND.play('toca'); }, true);
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled || moved) return; const d = b.dataset; if (d.a === 'add' || d.a === 'sorpresa') SND.play('inti'); else if (!b.matches('.main,.bin,.mv') && !['split', 'mute', 'prueba', 'fuerte'].includes(d.a) && !d.pay && !d.anim && d.v !== 'reporte' && d.cob == null && !(d.card && !d.addm && !D.open)) SND.play('toca'); else if (b.matches('.mv')) SND.play('toca'); }, true);
 
 /* inicio */
 async function boot2(c) {
@@ -745,7 +753,7 @@ async function boot2(c) {
 // Cuando hay una versión nueva, la abre sola. Espera si hay un formulario abierto o un cambio enviándose.
 function updates() {
   const sw = navigator.serviceWorker, had = !!sw.controller; let done = false;
-  const swap = () => { if (D.open || st === 'busy' || demo || busy) return setTimeout(swap, 1000); location.reload(); };
+  const swap = () => { if (document.querySelector('dialog[open]') || st === 'busy' || demo || busy) return setTimeout(swap, 1000); location.reload(); };
   sw.addEventListener('controllerchange', () => { if (had && !done) { done = true; swap(); } });
   sw.ready.then(r => setTimeout(() => r.active?.postMessage('arte'), 5000));
   sw.register('sw.js', { updateViaCache: 'none' }).then(r => { document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {});

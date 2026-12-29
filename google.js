@@ -211,7 +211,10 @@ window.G = (() => {
   const setPhoto = async (mov, url) => { const i = await find(mov); await api(values(ref(MOV, `N${i + 1}`), '?valueInputOption=RAW'), { values: [[url]] }, 'PUT'); };
   const photo = url => api(`${DRIVE}/files/${fileId(url)}?alt=media`, null, 'GET', true);
   const trash = (url, trashed) => fileId(url) ? api(`${DRIVE}/files/${fileId(url)}?fields=id`, { trashed }, 'PATCH').catch(() => {}) : null;
-  return { get, put, upload, link, fileId, setPhoto, photo, trash, token, login, capture, open, load, add, addT, removeT, update, remove, saveCats, saveMeds, saveSubs: l => saveList(FIJ, l, fijRow), saveMetas: l => saveList(MET, l, metRow), saveMons: m => saveList(MON, m, monRow),
+  // El look de la llama va en una etiqueta de la hoja, aparte de «app», que es la que sirve para encontrarla. No toca ninguna celda.
+  const llama = async () => (await api(`${DRIVE}/files/${doc}?fields=appProperties`)).appProperties?.llama || '';
+  const setLlama = v => api(`${DRIVE}/files/${doc}?fields=id`, { appProperties: { llama: v || null } }, 'PATCH');
+  return { get, put, llama, setLlama, upload, link, fileId, setPhoto, photo, trash, token, login, capture, open, load, add, addT, removeT, update, remove, saveCats, saveMeds, saveSubs: l => saveList(FIJ, l, fijRow), saveMetas: l => saveList(MET, l, metRow), saveMons: m => saveList(MON, m, monRow),
     email: async () => (await api(`${DRIVE}/about?fields=user(emailAddress)`)).user.emailAddress,
     url: () => doc && 'https://docs.google.com/spreadsheets/d/' + doc };
 })();
