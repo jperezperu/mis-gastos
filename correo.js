@@ -3,11 +3,11 @@
 // Los avisos no se guardan ni salen del dispositivo: solo queda el gasto que la persona acepta, con ID «correo-<id del mensaje>».
 window.CORREO = (() => {
   const SCOPE = 'https://www.googleapis.com/auth/gmail.readonly', API = 'https://gmail.googleapis.com/gmail/v1/users/me/messages';
-  // Solo se acepta el dominio exacto o un subdominio suyo. El del BCP está confirmado con un correo real; los de Yape y Scotiabank, todavía no.
+  // Direcciones vistas en avisos reales. Solo se acepta la dirección exacta.
   const BANCOS = [
-    { b: 'yape', n: 'Yape', dom: ['yape.pe', 'yape.com.pe'] },
-    { b: 'bcp', n: 'BCP', dom: ['notificacionesbcp.com.pe'] },
-    { b: 'scotia', n: 'Scotiabank', dom: ['scotiabank.com.pe'] },
+    { b: 'yape', n: 'Yape', de: ['notificaciones@yape.pe'] },
+    { b: 'bcp', n: 'BCP', de: ['notificaciones@notificacionesbcp.com.pe'] },
+    { b: 'scotia', n: 'Scotiabank', de: ['alertas@scotiabank.com.pe'] },
   ];
   const get = k => { try { return JSON.parse(localStorage.getItem('mg:correo:' + k)); } catch { return null; } };
   const put = (k, v) => { try { v == null ? localStorage.removeItem('mg:correo:' + k) : localStorage.setItem('mg:correo:' + k, JSON.stringify(v)); } catch {} };
@@ -64,10 +64,10 @@ window.CORREO = (() => {
   // El primer Authentication-Results lo pone Gmail al recibir. Sin DMARC aprobado por Gmail, el aviso se descarta: puede ser falso.
   function banco(m) {
     const f = cab(m, 'from'); if (f.length !== 1) return null;
-    const d = (f[0].match(/<([^<>]+)>\s*$/)?.[1] || f[0]).trim().toLowerCase().split('@'); if (d.length !== 2) return null;
+    const d = (f[0].match(/<([^<>]+)>\s*$/)?.[1] || f[0]).trim().toLowerCase(), b = BANCOS.find(b => b.de.includes(d)); if (!b) return null;
     const a = cab(m, 'authentication-results')[0] || '';
-    if (!/^\s*mx\.google\.com\s*;/i.test(a) || !/\bdmarc=pass\b/i.test(a)) return null;
-    return BANCOS.find(b => b.dom.some(x => d[1] === x || d[1].endsWith('.' + x))) || null;
+    if (!/^\s*mx\.google\.com\s*;/i.test(a) || !/\bdmarc=pass\b/i.test(a)) return 'sinfirma';
+    return b;
   }
 
   /* reconocimiento */
@@ -149,19 +149,19 @@ window.CORREO = (() => {
 
   // rows incluye lo que falta enviar. fuera: ids descartados. Devuelve los gastos por registrar, del más nuevo al más antiguo.
   async function revisa({ desde, rows, cats, meds, fuera = [] }) {
-    const ya = new Set([...rows.map(r => r.id), ...fuera]), q = `from:(${BANCOS.flatMap(b => b.dom).join(' OR ')}) after:${Math.floor(Date.parse(desde + 'T00:00:00-05:00') / 1000)}`;
+    const ya = new Set([...rows.map(r => r.id), ...fuera]), q = `from:(${BANCOS.flatMap(b => b.de).join(' OR ')}) after:${Math.floor(Date.parse(desde + 'T00:00:00-05:00') / 1000)}`;
     const ids = []; let pg = '';
     do { const r = await api(`${API}?maxResults=100&q=${encodeURIComponent(q)}${pg ? '&pageToken=' + encodeURIComponent(pg) : ''}`); ids.push(...(r.messages || []).map(m => m.id)); pg = r.nextPageToken || ''; } while (pg && ids.length < 500);
-    const faltan = ids.filter(i => !ya.has('correo-' + i)), res = []; let sinLeer = 0;
+    const faltan = ids.filter(i => !ya.has('correo-' + i)), res = []; let sinLeer = 0, sinFirma = 0;
     for (let i = 0; i < faltan.length; i += 5) for (const m of await Promise.all(faltan.slice(i, i + 5).map(x => api(`${API}/${encodeURIComponent(x)}?format=full`)))) {
-      const b = banco(m); if (!b) continue; const ms = +m.internalDate, x = interpreta({ b: b.b, asunto: cab(m, 'subject')[0], texto: cuerpo(m.payload), ms });
+      const b = banco(m); if (!b) continue; if (b === 'sinfirma') { sinFirma++; continue; } const ms = +m.internalDate, x = interpreta({ b: b.b, asunto: cab(m, 'subject')[0], texto: cuerpo(m.payload), ms });
       if (!x) continue; if (x.duda) { sinLeer++; continue; }
       const g = { id: 'correo-' + m.id, banco: b.n, ms, tipo: 'gasto', ...x, cat: categoria(x.comercio, rows, cats), med: medio(b.b, x.via, meds) };
       const p = parecido(g, rows); res.push({ ...g, igual: p ? p.id : '' });
     }
     // El BCP y Yape pueden avisar de la misma operación: el segundo queda marcado como repetido del primero.
     for (const g of res) if (!g.igual) { const o = res.find(x => x !== g && !x.igual && x.banco !== g.banco && x.mon === g.mon && x.monto === g.monto && Math.abs(x.ms - g.ms) < 6e5); if (o) (g.banco === 'Yape' ? o : g).igual = (g.banco === 'Yape' ? g : o).id; }
-    return { avisos: res.sort((a, b) => b.ms - a.ms), sinLeer, cortado: !!pg };
+    return { avisos: res.sort((a, b) => b.ms - a.ms), sinLeer, sinFirma, cortado: !!pg };
   }
   return { conecta, captura, desconecta, revisa, interpreta, categoria, medio, parecido, conectado: () => !!get('on'), listo: () => !!token() };
 })();
