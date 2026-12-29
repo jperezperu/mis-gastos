@@ -90,3 +90,5 @@ nav.tabs .add{width:76px;height:76px;padding:0;background:none;margin:-22px 0 -4
 .set.row>div{min-width:0}.set.row>.lnk{flex:none}
 .chips .logo{height:20px;max-width:76px;margin:-3px 0;vertical-align:-5px;padding:3px 5px}.chips .logo:not(.solo){margin-right:7px}.logo[src*=yape]{padding:0;border-radius:5px;background:none}.chips .logo[src*=yape]{height:28px;margin-block:-6px;vertical-align:-8px}.logo+.logo{margin:0}
 .ask{display:block}.ask .chips{margin:12px 0}.ask [aria-pressed=true]{outline:3px solid var(--gold)}.ask .fin{display:flex;justify-content:flex-end;gap:8px}.ask .si{background:var(--ink);color:var(--bg)}.ask .si:disabled{opacity:.4}#cu{margin-top:12px;font-weight:600}#fq .modo{margin-top:12px}
+.deu b{text-align:right;white-space:nowrap;margin-left:auto}.deu b small{font-weight:400}#re:not(:empty){margin-top:10px;font-weight:600}
+.deu{gap:12px}.deu button{flex:none}
