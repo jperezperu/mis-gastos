@@ -22,8 +22,11 @@ svg.llama{display:block;width:100%;overflow:visible}.tuft path,.stalks path{fill
 .login{min-height:100dvh;background:var(--red);color:#fff;display:grid;grid-template-rows:1fr auto;padding:max(24px,env(safe-area-inset-top)) 24px max(28px,env(safe-area-inset-bottom))}
 .login>*{width:100%;max-width:400px;margin-inline:auto}.login .pet{align-self:center;padding:10px 20px}.login h1{font-size:40px;line-height:1.05;margin-bottom:10px}.login p{margin-bottom:20px}
 .login button,.login a{color:#fff}.login :focus-visible{outline-color:#fff}.goog{background:#fff;color:#1f1f1f!important;width:100%;min-height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:12px}.login .alt{width:100%;margin:8px 0}.login small{color:#fff;text-align:center}.warn{background:#fff;color:#24151a;border-radius:12px;padding:12px 14px}
-main{max-width:640px;margin:auto;padding-bottom:calc(110px + env(safe-area-inset-bottom))}.pad{padding:26px 22px 0}
-.hero{background:var(--red);color:#fff;padding:max(16px,env(safe-area-inset-top)) 22px 0;position:relative;overflow:hidden}.hero :focus-visible{outline-color:#fff}
+/* Franja opaca bajo la hora: sin ella iOS difumina lo que haya arriba. */
+:root{--top:env(safe-area-inset-top,0px)}#bar{position:fixed;inset:0 0 auto;height:var(--top);background:var(--bg);z-index:6}#bar.red{background:var(--red)}#bar.gold{background:var(--gold)}
+.note{padding-top:calc(8px + var(--top))!important}.note+main{--top:0px}
+main{max-width:640px;margin:auto;padding-bottom:calc(110px + env(safe-area-inset-bottom))}.pad{padding:26px 22px 0}main>.pad:first-child{padding-top:calc(26px + var(--top))}
+.hero{background:var(--red);color:#fff;padding:calc(16px + var(--top)) 22px 0;position:relative;overflow:hidden}.hero :focus-visible{outline-color:#fff}
 .hero .fig{padding:18px 0 8px;position:relative;z-index:1}.hero .fig b{display:block;font-size:clamp(42px,13vw,60px);line-height:1.05;font-weight:600;letter-spacing:-.02em}
 .hero .pet{width:172px;margin:-6px -6px -2px auto}.weave{height:14px;background:var(--gold);margin-inline:-22px;--z:conic-gradient(from 135deg at 50% 0,#0b7a75 90deg,#0000 0);background-image:var(--z);background-size:20px 10px;background-repeat:repeat-x;background-position:0 2px}
 .mes{display:flex;align-items:center;justify-content:space-between}.mes button{width:44px;padding:0;font-size:20px}.mes b{font-weight:600}
