@@ -5,7 +5,7 @@ window.G = (() => {
   const DRIVE = 'https://www.googleapis.com/drive/v3', SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
   const MOV = 101, CAT = 102, MON = 103, MED = 104;
   const HEAD = {
-    [MOV]: ['Fecha', 'Tipo', 'Categoría', 'Monto', 'Moneda', 'Tipo de cambio', 'Total', 'Nota', 'ID', 'ID categoría', 'Medio de pago', 'Cuenta completa', 'Por cobrar', 'Foto'],
+    [MOV]: ['Fecha', 'Tipo', 'Categoría', 'Monto', 'Moneda', 'Tipo de cambio', 'Total', 'Nota', 'ID', 'ID categoría', 'Medio de pago', 'Cuenta completa', 'Por cobrar', 'Foto', 'Cuotas'],
     [CAT]: ['ID', 'Nombre', 'Tipo', 'Límite mensual', 'Oculta'],
     [MON]: ['Código', 'Símbolo', 'Tipo de cambio', 'Principal'],
     [MED]: ['ID', 'Nombre', 'Oculto', 'Día de pago', 'Pagada hasta'],
@@ -77,23 +77,29 @@ window.G = (() => {
     const miss = [MOV, CAT, MON, MED].filter(i => !tab[i]);
     // La pestaña de la versión 5 tenía tres columnas: le suma las dos de las tarjetas.
     const short = tab[MED] && meta.find(p => p.sheetId === MED).gridProperties.columnCount === 3;
-    if (!miss.length && !short) return;
+    // Hojas de las versiones 5 a 7: les falta la columna «Cuotas», después de la N. Si la persona agregó columnas suyas ahí, se corren.
+    const mp = meta.find(p => p.sheetId === MOV), mc = mp?.gridProperties.columnCount; let cuo = 0;
+    if (tab[MOV] && !miss.includes(MED) && mc >= 14) { const h = (await api(values(ref(MOV, mc > 14 ? 'N1:O1' : 'N1:N1')))).values?.[0] || []; if (h[0] === 'Foto' && h[1] !== 'Cuotas') cuo = mc > 14 ? 2 : 1; }
+    if (!miss.length && !short && !cuo) return;
     if (miss.length < 4 && miss.includes(MOV)) throw err('columns');
     const rq = [];
     if (short) rq.push({ appendDimension: { sheetId: MED, dimension: 'COLUMNS', length: 2 } },
       { updateCells: { start: { sheetId: MED, rowIndex: 0, columnIndex: 3 }, fields: 'userEnteredValue', rows: [{ values: HEAD[MED].slice(3).map(cell) }] } },
       { repeatCell: { range: { sheetId: MED, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true } } }, fields: 'userEnteredFormat.textFormat.bold' } });
-    // Hojas creadas antes de la versión 5: suma cuatro columnas después de la J, sin mover ni borrar nada.
+    if (cuo) rq.push(cuo === 2 ? { insertDimension: { range: { sheetId: MOV, dimension: 'COLUMNS', startIndex: 14, endIndex: 15 }, inheritFromBefore: false } } : { appendDimension: { sheetId: MOV, dimension: 'COLUMNS', length: 1 } },
+      { updateCells: { start: { sheetId: MOV, rowIndex: 0, columnIndex: 14 }, fields: 'userEnteredValue', rows: [{ values: [cell('Cuotas')] }] } },
+      { repeatCell: { range: { sheetId: MOV, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 14, endColumnIndex: 15 }, cell: { userEnteredFormat: { textFormat: { bold: true } } }, fields: 'userEnteredFormat.textFormat.bold' } });
+    // Hojas creadas antes de la versión 5: suma cinco columnas después de la J, sin mover ni borrar nada.
     // Va en el mismo envío que crea «Medios de pago», así que se hace todo o nada, y una sola vez.
     if (tab[MOV] && miss.includes(MED)) {
       const h = (await api(values(ref(MOV, 'A1:J1')))).values?.[0] || [], cols = meta.find(p => p.sheetId === MOV).gridProperties.columnCount;
       if (HEAD[MOV].slice(0, 10).some((x, c) => h[c] !== x)) throw err('columns');
-      const k = cols > 10 ? (await api(values(ref(MOV, `K1:${String.fromCharCode(64 + Math.min(cols, 14))}1`)))).values?.[0] || [] : [];
+      const k = cols > 10 ? (await api(values(ref(MOV, `K1:${String.fromCharCode(64 + Math.min(cols, 15))}1`)))).values?.[0] || [] : [];
       if (HEAD[MOV].slice(10).some((x, c) => k[c] !== x)) {
-        const range = { sheetId: MOV, dimension: 'COLUMNS', startIndex: 10, endIndex: 14 };
-        rq.push(cols > 10 ? { insertDimension: { range, inheritFromBefore: false } } : { appendDimension: { sheetId: MOV, dimension: 'COLUMNS', length: 4 } },
+        const range = { sheetId: MOV, dimension: 'COLUMNS', startIndex: 10, endIndex: 15 };
+        rq.push(cols > 10 ? { insertDimension: { range, inheritFromBefore: false } } : { appendDimension: { sheetId: MOV, dimension: 'COLUMNS', length: 5 } },
           { updateCells: { start: { sheetId: MOV, rowIndex: 0, columnIndex: 10 }, fields: 'userEnteredValue', rows: [{ values: HEAD[MOV].slice(10).map(cell) }] } },
-          { repeatCell: { range: { sheetId: MOV, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 10, endColumnIndex: 14 }, cell: { userEnteredFormat: { textFormat: { bold: true } } }, fields: 'userEnteredFormat.textFormat.bold' } },
+          { repeatCell: { range: { sheetId: MOV, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 10, endColumnIndex: 15 }, cell: { userEnteredFormat: { textFormat: { bold: true } } }, fields: 'userEnteredFormat.textFormat.bold' } },
           { repeatCell: { range: { sheetId: MOV, startRowIndex: 1, startColumnIndex: 11, endColumnIndex: 12 }, cell: { userEnteredFormat: { numberFormat: { type: 'NUMBER', pattern: '0.00' } } }, fields: 'userEnteredFormat.numberFormat' } },
           { updateDimensionProperties: { range, properties: { hiddenByUser: false }, fields: 'hiddenByUser' } });
       }
@@ -114,7 +120,7 @@ window.G = (() => {
   }
 
   async function load() {
-    const rs = [ref(MOV, 'A1:N'), ref(CAT, 'A1:E'), ref(MON, 'A1:D'), ref(MED, 'A1:E')].map(r => 'ranges=' + encodeURIComponent(r)).join('&');
+    const rs = [ref(MOV, 'A1:O'), ref(CAT, 'A1:E'), ref(MON, 'A1:D'), ref(MED, 'A1:E')].map(r => 'ranges=' + encodeURIComponent(r)).join('&');
     const v = (await api(`${SHEETS}/${doc}/values:batchGet?${rs}&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER`)).valueRanges.map(x => x.values || []);
     [MOV, CAT, MON, MED].forEach((id, i) => { if (HEAD[id].some((h, c) => (v[i][0] || [])[c] !== h)) throw err('columns'); });
     const n = x => typeof x === 'number' && isFinite(x) ? x : 0, s = x => String(x ?? '').trim();
@@ -130,20 +136,20 @@ window.G = (() => {
       const tipo = /^ing/i.test(s(r[1])) ? 'ingreso' : 'gasto', mon = s(r[4]) || mons[0].c, id = s(r[8]);
       if (id && seen.has(id)) return; seen.add(id);
       const cat = s(r[9]) || cats.find(c => c.t === tipo && c.n.toLowerCase() === s(r[2]).toLowerCase())?.id || '';
-      rows.push({ id: id || 'fila' + i, ext: !id, fecha, tipo, cat, cn: s(r[2]), monto, mon, tc: n(r[5]) || mons.find(m => m.c === mon)?.tc || 1, nota: String(r[7] ?? ''), med: s(r[10]), cuenta: n(r[11]), debe: s(r[12]), foto: s(r[13]) });
+      rows.push({ id: id || 'fila' + i, ext: !id, fecha, tipo, cat, cn: s(r[2]), monto, mon, tc: n(r[5]) || mons.find(m => m.c === mon)?.tc || 1, nota: String(r[7] ?? ''), med: s(r[10]), cuenta: n(r[11]), debe: s(r[12]), foto: s(r[13]), cuotas: n(r[14]) >= 2 && n(r[14]) <= 60 ? Math.floor(n(r[14])) : 0 });
     });
     return { rows, cats, mons, meds, bad };
   }
 
-  const row = r => [serial(r.fecha), r.tipo === 'ingreso' ? 'Ingreso' : 'Gasto', r.cn, r.monto, r.mon, r.tc, Math.round(r.monto * r.tc * 100) / 100, r.nota, r.id, r.cat, r.med || '', r.cuenta || '', r.debe || '', r.foto || ''];
+  const row = r => [serial(r.fecha), r.tipo === 'ingreso' ? 'Ingreso' : 'Gasto', r.cn, r.monto, r.mon, r.tc, Math.round(r.monto * r.tc * 100) / 100, r.nota, r.id, r.cat, r.med || '', r.cuenta || '', r.debe || '', r.foto || '', r.cuotas || ''];
   const ids = async () => ((await api(values(ref(MOV, 'I1:I')))).values || []).map(x => String(x[0] ?? ''));
   // Antes de agregar revisa los ID, para no duplicar si un envío anterior sí llegó.
   async function add(list) {
     const have = new Set(await ids()), rows = list.filter(r => !have.has(r.id)).map(row);
-    if (rows.length) await api(values(ref(MOV, 'A1:N1'), ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS'), { values: rows });
+    if (rows.length) await api(values(ref(MOV, 'A1:O1'), ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS'), { values: rows });
   }
   async function find(id) { const i = (await ids()).indexOf(id); if (i < 1) throw err('missing'); return i; }
-  async function update(r) { const i = await find(r.id); await api(values(ref(MOV, `A${i + 1}:N${i + 1}`), '?valueInputOption=RAW'), { values: [row(r)] }, 'PUT'); }
+  async function update(r) { const i = await find(r.id); await api(values(ref(MOV, `A${i + 1}:O${i + 1}`), '?valueInputOption=RAW'), { values: [row(r)] }, 'PUT'); }
   async function remove(id) { const i = await find(id); await api(`${SHEETS}/${doc}:batchUpdate`, { requests: [{ deleteDimension: { range: { sheetId: MOV, dimension: 'ROWS', startIndex: i, endIndex: i + 1 } } }] }); }
   async function saveList(id, list, toRow) {
     const old = ((await api(values(ref(id, 'A1:A')))).values || []).length, w = HEAD[id].length, rows = list.map((x, i) => toRow(x, i));

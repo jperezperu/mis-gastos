@@ -4,6 +4,6 @@ Web para registrar gastos e ingresos. Cada persona entra con su cuenta de Google
 
 - `config.js`: id de cliente de Google (no es secreto).
 - `google.js`: ingreso (redirección OAuth de Google, permiso `drive.file`) y lectura y escritura de la hoja.
-- `app.js`: pantallas y registros. `minka.js`: la ronda. `sonidos.js`: sonidos y melodía creados por el navegador, sin grabaciones. `logos/`: logos de bancos (ln-dev7/logos-apps, MIT), marcas de sus dueños. `llama.js`: el dibujo. `sw.js`: abre sin conexión.
+- `app.js`: pantallas y registros. `minka.js`: la ronda. `sonidos.js`: sonidos y melodía creados por el navegador, sin grabaciones. `logos/`: logos de bancos (ln-dev7/logos-apps y activemerchant/payment_icons, MIT), marcas de sus dueños. `llama.js`: el dibujo. `sw.js`: abre sin conexión.
 
 Se publica con GitHub Pages desde la rama `main`. La letra es Figtree, con licencia OFL (`figtree-LICENSE.txt`).
