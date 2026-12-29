@@ -8,7 +8,7 @@ window.G = (() => {
     [MOV]: ['Fecha', 'Tipo', 'Categoría', 'Monto', 'Moneda', 'Tipo de cambio', 'Total', 'Nota', 'ID', 'ID categoría', 'Medio de pago', 'Cuenta completa', 'Por cobrar', 'Foto', 'Cuotas'],
     [CAT]: ['ID', 'Nombre', 'Tipo', 'Límite mensual', 'Oculta'],
     [MON]: ['Código', 'Símbolo', 'Tipo de cambio', 'Principal'],
-    [MED]: ['ID', 'Nombre', 'Oculto', 'Día de pago', 'Pagada hasta', 'Día de corte', 'Saldo al empezar', 'Saldo desde', 'Límite', 'Cuenta unida', 'Diseño'],
+    [MED]: ['ID', 'Nombre', 'Oculto', 'Día de pago', 'Pagada hasta', 'Día de corte', 'Saldo al empezar', 'Saldo desde', 'Límite', 'Cuenta unida', 'Diseño', 'Número para cobrar'],
     [FIJ]: ['ID', 'Nombre', 'Cada', 'Día', 'Mes', 'Monto', 'Moneda', 'Medio de pago', 'Categoría', 'ID categoría', 'Anotado hasta', 'En pausa', 'Cuenta completa', 'Por cobrar', 'Primer registro'],
     [TRA]: ['Fecha', 'Tipo', 'Sale de', 'Entra a', 'Monto', 'Nota', 'ID'],
     [MET]: ['ID', 'Nombre', 'Imagen', 'Cuánto necesitas', 'Creada'],
@@ -64,7 +64,9 @@ window.G = (() => {
   const cell = v => ({ userEnteredValue: typeof v === 'number' ? { numberValue: v } : { stringValue: String(v ?? '') } });
   const catRow = c => [c.id, c.n, c.t === 'ingreso' ? 'Ingreso' : 'Gasto', c.lim || '', c.off ? 'Sí' : ''];
   const monRow = (m, i) => [m.c, m.s, i ? m.tc : 1, i ? '' : 'Sí'];
-  const medRow = m => [m.id, m.n, m.off ? 'Sí' : '', m.dia || '', m.pag ? serial(m.pag) : '', m.corte || '', m.desde ? m.base : '', m.desde ? serial(m.desde) : '', m.lim || '', m.con || '', m.dis || ''];
+  // El número de una tarjeta nunca se guarda.
+  const isTar = m => m.dia > 0 || /tarjeta|cr[eé]dito|visa|master|amex/i.test(m.n) && !/d[eé]bito/i.test(m.n);
+  const medRow = m => [m.id, m.n, m.off ? 'Sí' : '', m.dia || '', m.pag ? serial(m.pag) : '', m.corte || '', m.desde ? m.base : '', m.desde ? serial(m.desde) : '', m.lim || '', m.con || '', m.dis || '', isTar(m) ? '' : m.num || ''];
   const TIPO = { pase: 'Entre cuentas', pago: 'Pago de tarjeta', cobro: 'Me pagaron', meta: 'Meta' }, metRow = m => [m.id, m.n, m.k, m.monto, serial(m.fecha)], traRow = t => [serial(t.fecha), TIPO[t.k], t.de || '', t.a || '', t.monto, t.nota || '', t.id];
   const fijRow = s => [s.id, s.n, s.cada === 'año' ? 'Año' : 'Mes', s.dia, s.cada === 'año' ? s.mes : '', s.monto, s.mon, s.med || '', s.cn, s.cat, serial(s.hasta), s.off ? 'Sí' : '', s.cuenta || '', s.debe || '', s.o || ''];
   let doc = null, tab = {}; // id de la hoja de cálculo y nombre actual de cada pestaña
@@ -80,17 +82,17 @@ window.G = (() => {
     const meta = (await api(`${SHEETS}/${doc}?fields=sheets.properties(sheetId,title,gridProperties.columnCount)`)).sheets.map(s => s.properties);
     tab = {}; meta.forEach(p => { if (HEAD[p.sheetId]) tab[p.sheetId] = p.title; });
     const miss = [MOV, CAT, MON, MED, FIJ, TRA, MET].filter(i => !tab[i]);
-    // «Medios de pago» creció: 3 columnas en la versión 5, 5 hasta la 9 y 11 desde la 10. Suma las que falten al final de las propias.
+    // «Medios de pago» creció: 3 columnas en la versión 5, 5 hasta la 9, 11 desde la 10 y 12 con el número para cobrar. Suma las que falten al final de las propias.
     // Si la persona agregó columnas suyas a la derecha, se corren sin tocarlas.
     const mw = tab[MED] ? meta.find(p => p.sheetId === MED).gridProperties.columnCount : 0; let short = 0;
-    if (mw) { const h = (await api(values(ref(MED, `A1:${String.fromCharCode(64 + Math.min(mw, 11))}1`)))).values?.[0] || []; short = HEAD[MED].findIndex((x, c) => h[c] !== x); short = short < 0 ? 0 : short; if (short && short !== 3 && short !== 5 || !short && h[0] !== HEAD[MED][0]) throw err('columns'); }
+    if (mw) { const h = (await api(values(ref(MED, `A1:${String.fromCharCode(64 + Math.min(mw, 12))}1`)))).values?.[0] || []; short = HEAD[MED].findIndex((x, c) => h[c] !== x); short = short < 0 ? 0 : short; if (short && short !== 3 && short !== 5 && short !== 11 || !short && h[0] !== HEAD[MED][0]) throw err('columns'); }
     // Hojas de las versiones 5 a 7: les falta la columna «Cuotas», después de la N. Si la persona agregó columnas suyas ahí, se corren.
     const mp = meta.find(p => p.sheetId === MOV), mc = mp?.gridProperties.columnCount; let cuo = 0;
     if (tab[MOV] && !miss.includes(MED) && mc >= 14) { const h = (await api(values(ref(MOV, mc > 14 ? 'N1:O1' : 'N1:N1')))).values?.[0] || []; if (h[0] === 'Foto' && h[1] !== 'Cuotas') cuo = mc > 14 ? 2 : 1; }
     if (!miss.length && !short && !cuo) return;
     if (miss.length < 7 && miss.includes(MOV)) throw err('columns');
     const rq = [];
-    if (short) rq.push(mw > short ? { insertDimension: { range: { sheetId: MED, dimension: 'COLUMNS', startIndex: short, endIndex: 11 }, inheritFromBefore: false } } : { appendDimension: { sheetId: MED, dimension: 'COLUMNS', length: 11 - short } },
+    if (short) rq.push(mw > short ? { insertDimension: { range: { sheetId: MED, dimension: 'COLUMNS', startIndex: short, endIndex: 12 }, inheritFromBefore: false } } : { appendDimension: { sheetId: MED, dimension: 'COLUMNS', length: 12 - short } },
       { updateCells: { start: { sheetId: MED, rowIndex: 0, columnIndex: short }, fields: 'userEnteredValue', rows: [{ values: HEAD[MED].slice(short).map(cell) }] } },
       { repeatCell: { range: { sheetId: MED, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true } } }, fields: 'userEnteredFormat.textFormat.bold' } });
     if (cuo) rq.push(cuo === 2 ? { insertDimension: { range: { sheetId: MOV, dimension: 'COLUMNS', startIndex: 14, endIndex: 15 }, inheritFromBefore: false } } : { appendDimension: { sheetId: MOV, dimension: 'COLUMNS', length: 1 } },
@@ -130,7 +132,7 @@ window.G = (() => {
   }
 
   async function load() {
-    const rs = [ref(MOV, 'A1:O'), ref(CAT, 'A1:E'), ref(MON, 'A1:D'), ref(MED, 'A1:K'), ref(FIJ, 'A1:O'), ref(TRA, 'A1:G'), ref(MET, 'A1:E')].map(r => 'ranges=' + encodeURIComponent(r)).join('&');
+    const rs = [ref(MOV, 'A1:O'), ref(CAT, 'A1:E'), ref(MON, 'A1:D'), ref(MED, 'A1:L'), ref(FIJ, 'A1:O'), ref(TRA, 'A1:G'), ref(MET, 'A1:E')].map(r => 'ranges=' + encodeURIComponent(r)).join('&');
     const v = (await api(`${SHEETS}/${doc}/values:batchGet?${rs}&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER`)).valueRanges.map(x => x.values || []);
     [MOV, CAT, MON, MED, FIJ, TRA, MET].forEach((id, i) => { if (HEAD[id].some((h, c) => (v[i][0] || [])[c] !== h)) throw err('columns'); });
     const n = x => typeof x === 'number' && isFinite(x) ? x : 0, s = x => String(x ?? '').trim();
@@ -138,7 +140,7 @@ window.G = (() => {
     let mons = v[2].slice(1).filter(r => s(r[0])).map(r => ({ c: s(r[0]), s: s(r[1]) || s(r[0]), tc: n(r[2]), main: !!s(r[3]) }));
     mons = [...mons.filter(m => m.main).slice(0, 1), ...mons.filter(m => !m.main && m.tc > 0)].map(({ c, s, tc, main }) => ({ c, s, tc: main ? 1 : tc }));
     if (!mons.length) throw err('columns');
-    const meds = v[3].slice(1).filter(r => s(r[1])).map((r, i) => ({ id: s(r[0]) || 'fila' + i, n: s(r[1]), off: !!s(r[2]), dia: n(r[3]) >= 1 && n(r[3]) <= 31 ? Math.floor(n(r[3])) : 0, pag: unserial(r[4]), corte: n(r[5]) >= 1 && n(r[5]) <= 31 ? Math.floor(n(r[5])) : 0, base: n(r[6]), desde: unserial(r[7]), lim: Math.max(0, n(r[8])), con: s(r[9]), dis: s(r[10]) }));
+    const meds = v[3].slice(1).filter(r => s(r[1])).map((r, i) => ({ id: s(r[0]) || 'fila' + i, n: s(r[1]), off: !!s(r[2]), dia: n(r[3]) >= 1 && n(r[3]) <= 31 ? Math.floor(n(r[3])) : 0, pag: unserial(r[4]), corte: n(r[5]) >= 1 && n(r[5]) <= 31 ? Math.floor(n(r[5])) : 0, base: n(r[6]), desde: unserial(r[7]), lim: Math.max(0, n(r[8])), con: s(r[9]), dis: s(r[10]), num: s(r[11]) }));
     const vt = new Set, tras = v[5].slice(1).filter(r => s(r[6]) && unserial(r[0]) && n(r[4]) > 0 && !vt.has(s(r[6])) && vt.add(s(r[6]))).map(r => ({ id: s(r[6]), fecha: unserial(r[0]), k: /^meta/i.test(s(r[1])) ? 'meta' : /^pago/i.test(s(r[1])) ? 'pago' : /^me pag/i.test(s(r[1])) ? 'cobro' : 'pase', de: s(r[2]), a: s(r[3]), monto: n(r[4]), nota: s(r[5]) }));
     const subs = v[4].slice(1).filter(r => s(r[0]) && n(r[5]) >= 0 && unserial(r[10])).map(r => ({ id: s(r[0]), n: s(r[1]) || 'Gasto fijo', cada: /^a/i.test(s(r[2])) ? 'año' : 'mes', dia: Math.min(31, Math.max(1, Math.floor(n(r[3])) || 1)), mes: Math.min(12, Math.max(1, Math.floor(n(r[4])) || +unserial(r[10]).slice(5, 7))), monto: n(r[5]), mon: s(r[6]) || mons[0].c, med: s(r[7]), cn: s(r[8]), cat: s(r[9]), hasta: unserial(r[10]), off: !!s(r[11]), cuenta: n(r[12]), debe: s(r[13]), o: s(r[14]) }));
     let bad = 0; const seen = new Set(), rows = [];

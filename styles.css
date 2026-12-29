@@ -78,21 +78,21 @@ nav.tabs .add{width:76px;height:76px;padding:0;background:none;margin:-22px 0 -4
 
 /* logos y tarjetas: todo centrado en su botón */
 .tag{display:inline-flex;align-items:center;gap:7px;vertical-align:middle}.logo{display:block;flex:none}
-.logo.bcp{width:64px;height:16px;color:light-dark(#004192,#fff)}.logo.scotiabank{width:26px;height:26px}.logo.yape{width:34px;height:34px;border-radius:9px}.logo.efectivo{width:66px;height:35px}
+.logo.bcp{width:64px;height:16px;color:light-dark(#004192,#fff)}.logo.scotiabank{width:26px;height:26px}.logo:is(.yape,.plin){width:34px;height:34px;border-radius:9px}.logo.efectivo{width:66px;height:35px}
 [aria-pressed=true]>.tag>.logo.bcp{color:light-dark(#fff,#004192)}
 .tj{position:relative;display:inline-grid;place-items:end;flex:none;width:68px;height:43px;border-radius:7px;padding:0 6px 6px 0;background:linear-gradient(115deg,#8f969d,#e9edf0 34%,#b4bbc1 52%,#f4f6f7 70%,#9da4ab);color:#004192;box-shadow:inset 0 0 0 1px #ffffff66,0 1px 3px #0006}
 .tj:before{content:"";position:absolute;left:7px;top:7px;width:11px;height:8px;border-radius:2px;background:linear-gradient(135deg,#f6d77a,#b98a24)}
 .tj .logo.bcp{width:48px;height:12px;color:inherit}.tj .logo.scotiabank{width:22px;height:22px}
 .tj.clasica{background:linear-gradient(115deg,#173f8f,#3f78d8 60%,#1c4aa3);color:#fff}.tj.oro{background:linear-gradient(115deg,#b5811c,#f7dc8b 40%,#cf9a2c 65%,#f3d27a)}.tj.black{background:linear-gradient(115deg,#0d0d10,#45454d 45%,#17171b);color:#fff}
 .tj.clasica .scotiabank,.tj.black .scotiabank{background:#fff;border-radius:4px;padding:2px}
-small .tag{gap:4px}small .logo.bcp{width:36px;height:9px}small .logo.scotiabank{width:14px;height:14px}small .logo.efectivo{width:30px;height:16px}small .logo.yape{width:17px;height:17px;border-radius:4px}
+small .tag{gap:4px}small .logo.bcp{width:36px;height:9px}small .logo.scotiabank{width:14px;height:14px}small .logo.efectivo{width:30px;height:16px}small .logo:is(.yape,.plin){width:17px;height:17px;border-radius:4px}
 small .tj{width:32px;height:20px;border-radius:3px;padding:0 3px 3px 0}small .tj:before{left:3px;top:3px;width:5px;height:4px;border-radius:1px}small small .tj .logo.bcp{width:24px;height:6px}small .tj .logo.scotiabank{width:11px;height:11px}
-.chips button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:48px}.chips button:has(>.tag>.yape:only-child){padding:6px 12px}.chips button:has(>.tag>.efectivo){padding:5px 9px}.chips button:has(>.tag>.tj){padding:3px 8px;border-radius:14px}.hm{display:flex;align-items:center;gap:10px}
+.chips button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:48px}.chips button:has(>.tag>:is(.yape,.plin):only-child){padding:6px 12px}.chips button:has(>.tag>.efectivo){padding:5px 9px}.chips button:has(>.tag>.tj){padding:3px 8px;border-radius:14px}.hm{display:flex;align-items:center;gap:10px}
 /* cuentas */
 .rul{--w:min(74vw,290px);display:flex;gap:4px;margin:6px -22px 0;padding:10px calc(50% + 22px - var(--w)/2) 34px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}.rul::-webkit-scrollbar{display:none}
 .cta2{flex:none;width:var(--w);padding:0;border-radius:22px;scroll-snap-align:center;text-align:left}
 .rc{position:relative;display:flex;flex-direction:column;height:200px;border-radius:22px;overflow:hidden;color:#fff;background:linear-gradient(135deg,#8d1033,#c2255a);box-shadow:0 8px 20px #0003;transform-origin:50% 100%;will-change:transform}
-.rl{display:flex;align-items:center;gap:10px;height:62px;padding:14px 18px 0;font-weight:600;font-size:17px}.rl .logo.yape{width:58px;height:58px;margin:10px 0 0;border-radius:16px}.rl .logo.bcp{width:136px;height:34px;color:inherit}.rl .logo.scotiabank{width:50px;height:50px}
+.rl{display:flex;align-items:center;gap:10px;height:62px;padding:14px 18px 0;font-weight:600;font-size:17px}.rl .logo:is(.yape,.plin){width:58px;height:58px;margin:10px 0 0;border-radius:16px}.rl .logo.bcp{width:136px;height:34px;color:inherit}.rl .logo.scotiabank{width:50px;height:50px}
 .rm{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 18px}.rm b{font-weight:700;font-size:32px;line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums}.rc small{color:inherit;font-weight:500;font-size:14px;margin-top:2px}
 .rc i{font-style:normal;font-weight:600;text-align:center;padding:10px;background:#ffffff2b;border-top:1px solid #ffffff3d}
 .f-yape{background:linear-gradient(135deg,#8031a2,#662287 45%,#571a7c)}.f-bcp{background:linear-gradient(135deg,#0a56b8,#003478)}.f-scotiabank{background:linear-gradient(135deg,#f5243d,#c00019)}.f-scotiabank .scotiabank{filter:brightness(0) invert(1)}
@@ -171,3 +171,14 @@ dialog{width:min(580px,94vw);max-height:min(94dvh,980px);padding:24px 28px 26px}
 .zm{margin:-26px -22px 0;padding:26px 22px 34px;background:var(--soft);position:relative}.zm:after{content:"";position:absolute;left:0;right:0;bottom:0;height:10px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='10'%3E%3Cpath d='M0 0h24v3h-4v3h-4v4H8V6H4V3H0z' fill='%23b3123d'/%3E%3Cpath d='M10 3h4v3h-4z' fill='%23f2b01e'/%3E%3C/svg%3E") 50% 0/24px 10px repeat-x}.tm{margin:30px 0 14px;font-size:22px}
 @media(min-width:1000px){.zm{margin:0;padding:24px 28px 38px;border-radius:20px;overflow:hidden}.tm{margin:34px 0 16px}}
 @media(min-width:1000px){.mes+.cols{margin-top:22px}}
+/* Plin y números para cobrar */
+.f-plin{background:linear-gradient(135deg,#0fb9c9,#0a6fc4)}.dia select{width:auto;max-width:58%;margin:0}
+.nu{display:grid;grid-template-columns:104px 1fr;align-items:center;gap:12px;margin-top:12px}.nu input{margin:0}
+.dpg{margin-top:14px;background:var(--soft);border-radius:12px;padding:6px 6px 6px 14px}.dpg .tags{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.dpg.vaci{display:block;width:100%;text-align:left;padding:14px;font-weight:400}.dpg.vaci small,.dpg.vaci b{display:block}
+/* Al escribir: borde de tinta y un halo dorado suave, sin el cuadro rojo */
+:is(input,select,textarea):not([type=checkbox],[type=file]):focus-visible{outline:0;border-color:var(--ink);box-shadow:0 0 0 3px light-dark(#f2b01e66,#f2b01e55)}.amt input:focus-visible{box-shadow:none;border-bottom-color:var(--gold)}
+/* Monto con quipu */
+.mq{margin-top:16px;text-align:center}.mq>label{margin:0;font-size:15px}.mz{display:flex;justify-content:center;align-items:baseline;gap:8px;margin-top:2px}.mz i,.mz select{font-style:normal;font-size:24px;font-weight:600;color:var(--mut);width:auto;flex:none}
+.mz select{field-sizing:content;border:0;background:none;padding:4px 2px;min-height:44px;border-radius:10px;cursor:pointer}.mz #fm{font-size:54px;font-weight:600;line-height:1.15;border:0;border-radius:0;background:none;padding:0;min-width:0;max-width:100%;box-shadow:none;caret-color:var(--acc)}
+.kp{display:block;width:100%;max-width:340px;margin:2px auto 0;fill:none;stroke-linecap:round}.kp .so{stroke:var(--red);stroke-width:5}.kp .hi{stroke:light-dark(#d9ccd0,#54414a);stroke-width:3;transition:stroke .25s}.kp .on .hi{stroke:var(--k)}.kp .nd{opacity:0;transform:scale(.2);transform-box:fill-box;transform-origin:50% 50%;transition:transform .3s cubic-bezier(.3,1.7,.5,1),opacity .12s}.kp .on .nd{opacity:1;transform:none}.kp ellipse{fill:var(--k);stroke:#0003;stroke-width:.6}.kp .nd path{stroke:#fff9;stroke-width:1.2}
+.mq:focus-within .so{stroke:var(--acc)}
