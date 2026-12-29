@@ -37,7 +37,7 @@ window.CORREO = (() => {
     return { ok: true };
   }
   async function desconecta() {
-    const t = token(); ['token', 'state', 'on'].forEach(k => put(k, null));
+    const t = token(); ['token', 'state', 'on', 'quien'].forEach(k => put(k, null));
     if (t) await fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: t }) }).catch(() => {});
   }
 
@@ -150,6 +150,8 @@ window.CORREO = (() => {
   // rows incluye lo que falta enviar. fuera: ids descartados. Devuelve los gastos por registrar, del más nuevo al más antiguo.
   async function revisa({ desde, rows, cats, meds, fuera = [] }) {
     const ya = new Set([...rows.map(r => r.id), ...fuera]), q = `from:(${BANCOS.flatMap(b => b.de).join(' OR ')}) after:${Math.floor(Date.parse(desde + 'T00:00:00-05:00') / 1000)}`;
+    // Recuerda qué Gmail es, para no volver a elegirlo cada vez que el permiso vence.
+    if (!get('quien')) await api(API.replace('/messages', '/profile')).then(p => put('quien', p.emailAddress || null), e => { if (e.code === 'auth') throw e; });
     const ids = []; let pg = '';
     do { const r = await api(`${API}?maxResults=100&q=${encodeURIComponent(q)}${pg ? '&pageToken=' + encodeURIComponent(pg) : ''}`); ids.push(...(r.messages || []).map(m => m.id)); pg = r.nextPageToken || ''; } while (pg && ids.length < 500);
     const faltan = ids.filter(i => !ya.has('correo-' + i)), res = []; let sinLeer = 0, sinFirma = 0;
@@ -163,5 +165,5 @@ window.CORREO = (() => {
     for (const g of res) if (!g.igual) { const o = res.find(x => x !== g && !x.igual && x.banco !== g.banco && x.mon === g.mon && x.monto === g.monto && Math.abs(x.ms - g.ms) < 6e5); if (o) (g.banco === 'Yape' ? o : g).igual = (g.banco === 'Yape' ? g : o).id; }
     return { avisos: res.sort((a, b) => b.ms - a.ms), sinLeer, sinFirma, cortado: !!pg };
   }
-  return { conecta, captura, desconecta, revisa, interpreta, categoria, medio, parecido, conectado: () => !!get('on'), listo: () => !!token() };
+  return { conecta, captura, desconecta, revisa, interpreta, categoria, medio, parecido, conectado: () => !!get('on'), listo: () => !!token(), quien: () => get('quien') || '' };
 })();

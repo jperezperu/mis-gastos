@@ -130,7 +130,7 @@ async function sync() {
   if (demo) return;
   if (!G.token()) { st = 'auth'; return render(); }
   st = 'busy'; render();
-  try { await queue(async () => { if (!open) { await G.open(email, DEF); open = true; } await flush(); }); st = ''; msg = ''; ropaSync(); }
+  try { await queue(async () => { if (!open) { await G.open(email, DEF); open = true; } await flush(); }); st = ''; msg = ''; ropaSync(); busca(); }
   catch (e) { if (e.code === 'gone') open = false; st = e.code === 'auth' ? 'auth' : 'err'; msg = say(e); }
   render();
 }
@@ -142,6 +142,61 @@ const ropaSync = () => ropaCola = ropaCola.then(async () => {
   const v = ROPERO.texto(ROPERO.lee(await G.llama())), b = G.get(k); if (k !== 'llama:' + email || b?.p || v === (b?.v || '')) return; G.put(k, v ? { v } : null); if (view === 'inicio' && !demo) render();
 }).catch(() => {});
 const vestir = () => ROPERO.abre(ropa(), v => { SND.play('listo'); if (v === ropa()) return; if (demo) ropaDemo = v; else { G.put('llama:' + email, { v, p: 1 }); ropaSync(); } render(); });
+/* gastos desde Gmail: correo.js lee los avisos del banco; aquí se muestran y la persona confirma. Los avisos viven solo en memoria. */
+const conCorreo = () => !demo && !!email && !!CONFIG.CORREO_ID && !!window.CORREO && !!G.get('verGmail'), fueraK = () => 'fuera:' + email, fuera = () => G.get(fueraK()) || [], echa = id => G.put(fueraK(), fuera().filter(x => x !== id).concat(id).slice(-2000));
+const CO0 = () => ({ l: [], ok: false, va: false, mal: '', nota: '', t: 0 }); let CO = CO0();
+// Lo ya anotado o descartado no vuelve a salir, aunque se haya hecho en otro equipo.
+const porReg = () => { const ya = new Set([...all().map(r => r.id), ...TR().map(t => t.id), ...fuera()]); return CO.l.filter(a => !ya.has(a.id)); };
+// Mientras se prueba, «Conectar Gmail» solo aparece al tocar 5 veces la versión en Ajustes.
+let toques = 0; const ver = () => { if (++toques < 5 || demo || !CONFIG.CORREO_ID) return; toques = 0; G.put('verGmail', !G.get('verGmail')); render(); toast(G.get('verGmail') ? 'Ya aparece «Conectar Gmail»' : 'Gmail quedó oculto'); };
+const vistaCo = () => { if (F?.k === 'avisos') drawAvisos(); else if (!D.open && ['inicio', 'ajustes'].includes(view)) render(); };
+async function busca(ya) {
+  if (!conCorreo() || !CORREO.conectado() || !CORREO.listo() || CO.va || !ya && Date.now() - CO.t < 300000) return; const m = email, c = CO; c.va = true; c.mal = ''; vistaCo();
+  try {
+    const ini = G.get('correoD:' + m) || iso(7), lim2 = iso(60);
+    const x = await CORREO.revisa({ desde: ini > lim2 ? ini : lim2, rows: all(), cats: S.cats, meds: S.meds, fuera: [...fuera(), ...TR().map(t => t.id)] }); if (CO !== c) return;
+    c.l = x.avisos; c.ok = true; c.t = Date.now();
+    c.nota = [x.sinLeer && (x.sinLeer === 1 ? 'Hay 1 aviso que no pude leer. Revísalo en tu Gmail.' : `Hay ${x.sinLeer} avisos que no pude leer. Revísalos en tu Gmail.`), x.sinFirma && (x.sinFirma === 1 ? 'Dejé fuera 1 correo que dice ser de tu banco, pero Gmail no pudo comprobarlo.' : `Dejé fuera ${x.sinFirma} correos que dicen ser de tu banco, pero Gmail no pudo comprobarlos.`), x.cortado && 'Son muchos correos. Faltan los más antiguos.'].filter(Boolean).join(' ');
+  } catch (e) { if (CO === c && e.code !== 'auth') c.mal = e.code === 'net' ? 'No hay conexión.' : e.code === 'permiso' ? 'Gmail no dio el permiso. Desconéctalo en Ajustes y vuelve a conectarlo.' : 'Gmail no respondió.'; }
+  finally { c.va = false; if (CO === c) vistaCo(); }
+}
+const iso = d => { const x = new Date(Date.now() - d * 864e5); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; };
+const gmailCard = () => {
+  if (!conCorreo() || !CORREO.conectado()) return ''; const n = porReg().length, t = (b, s, a, l) => `<div class="tc gm"><span><b>${b}</b>${s ? `<small>${esc(s)}</small>` : ''}</span>${a ? `<button data-a="${a}">${l}</button>` : ''}</div>`;
+  if (n) return t(n === 1 ? '1 gasto por registrar' : `${n} gastos por registrar`, 'De los correos de tu banco', 'avisos', 'Ver'); if (CO.va) return t('Revisando tu correo…', ''); if (!CORREO.listo()) return t('¿Gastos nuevos en tu correo?', '', 'gmail', 'Revisar');
+  return CO.mal ? t('No pude revisar tu correo', CO.mal, 'busca', 'Reintentar') : CO.nota ? t('Sin gastos nuevos en tu correo', CO.nota, 'busca', 'Revisar') : '';
+};
+const gmailSet = () => { if (!conCorreo()) return ''; const on = CORREO.conectado(); return `<div class="set row"><div>Gastos desde Gmail<small>${on ? 'Conectado' + (CORREO.quien() ? ': ' + esc(CORREO.quien()) : '') : 'Encuentra los avisos de BCP, Yape y Scotiabank'}</small></div><button class="lnk" data-a="${on ? 'desgmail' : 'infogmail'}">${on ? 'Desconectar' : 'Conectar Gmail'}</button></div>`; };
+function infogmail() {
+  F = { k: 'gmail' }; show(`<div class="row"><h2>Conectar Gmail</h2><button data-a="close">Cerrar</button></div><p style="margin-top:12px">Mi Quipu buscará los avisos de consumo de BCP, Yape y Scotiabank y te los mostrará para que confirmes. Nada se anota solo.</p><p class="mut" style="margin-top:10px">Google te pedirá permiso para leer tu correo. La web solo busca mensajes de esos bancos, los lee en este dispositivo y no los guarda. Elige el Gmail donde te llegan.</p><button class="main" data-a="gmail" style="margin-top:18px">Seguir con Google</button>`);
+}
+const gmail = () => { if (!G.get('correoD:' + email)) G.put('correoD:' + email, iso(7)); try { CORREO.conecta(CORREO.quien()); } catch { toast('No pude abrir Google. Inténtalo otra vez.'); } };
+const olvidaCo = m => { CO = CO0(); ['fuera:' + m, 'correoD:' + m].forEach(k => G.put(k, null)); return window.CORREO?.desconecta().catch(() => {}); };
+const desgmail = b => { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = '¿Seguro?'; return; } CO = CO0(); CORREO.desconecta(); render(); toast('Gmail desconectado. Lo que ya anotaste sigue ahí'); };
+const monOk = a => S.mons.some(m => m.c === a.mon), simb = a => S.mons.find(m => m.c === a.mon)?.s || (a.mon === 'USD' ? 'US$' : a.mon);
+function avisos() { F = { k: 'avisos' }; drawAvisos(); }
+function drawAvisos() {
+  const l = porReg(), B = (a, h, t, c = '') => `<button type="button" data-av="${esc(a.id)}" data-h="${h}" class="${c}">${t}</button>`;
+  show(`<div class="row"><h2>Por registrar</h2><button data-a="close">Cerrar</button></div>${l.length ? '' : `<p style="margin-top:14px">${CO.va ? 'Revisando tu correo…' : 'Ya no queda ninguno.'}</p>`}${l.map(a => {
+    const c = S.cats.find(c => c.id === a.cat), o = a.igual && (all().find(r => r.id === a.igual) || l.find(x => x.id === a.igual)), ps = a.retiro || a.propio && !F.no?.has(a.id);
+    const q = !monOk(a) ? `Agrega ${simb(a)} en Ajustes, Monedas, para anotarlo.` : o ? `Se parece a «${o.nota || o.comercio || cat(o)}» del ${dm(o.fecha)}. ¿Es el mismo?` : a.retiro ? 'Sacaste efectivo. No es un gasto, solo cambia de lugar.' : ps ? '¿Fue a otra cuenta tuya?' : !c || !a.med ? `Falta ${[!c && 'la categoría', !a.med && 'cómo lo pagaste'].filter(Boolean).join(' y ')}.` : '';
+    const bs = !monOk(a) ? '' : o ? B(a, 'no', 'Es el mismo') + B(a, 'otro', 'Es otro', 'si') : ps ? (a.retiro ? '' : B(a, 'gasto', 'Fue un gasto')) + B(a, 'pase', a.retiro ? 'Anotar el pase' : 'Sí, es mía', 'si') : !c || !a.med ? B(a, 'edita', 'Completar', 'si') : B(a, 'edita', 'Cambiar') + B(a, 'ok', 'Registrar', 'si');
+    return `<section class="avi"><div class="row"><b>${esc(a.comercio || a.banco)}</b><b>${esc(money(Math.round(a.monto * 100), simb(a)))}</b></div><small>${dm(a.fecha)}${c && !ps ? ' · ' + esc(c.n) : ''} · ${a.med ? tag(a.med) : esc(a.banco)}</small>${q ? `<p>${esc(q)}</p>` : ''}<div class="fin">${o ? '' : B(a, 'no', BIN, 'tacho')}${bs}</div></section>`;
+  }).join('')}${CO.nota ? `<p class="mut" style="margin-top:16px">${esc(CO.nota)}</p>` : ''}`);
+  D.querySelectorAll('.tacho[data-av]').forEach(b => b.setAttribute('aria-label', 'Descartar'));
+}
+function avisoDo(id, h) {
+  const a = porReg().find(a => a.id === id); if (!a) return drawAvisos();
+  if (h === 'no') { echa(id); SND.play('borra'); drawAvisos(); return toast('Descartado', () => { G.put(fueraK(), fuera().filter(x => x !== id)); vistaCo(); }); }
+  if (h === 'otro') { a.igual = ''; return drawAvisos(); } if (h === 'gasto') { (F.no ??= new Set).add(id); a.propio = false; return drawAvisos(); }
+  if (h === 'edita') return entry(null, a);
+  if (h === 'pase') { const ac = n => accts().some(m => m.n === n) ? n : '', de = ac(acct(a.med)?.n), tc = S.mons.find(m => m.c === a.mon)?.tc || 1; F = { k: 'pase', id, fecha: a.fecha, de, a: a.retiro ? ac(S.meds.find(m => /efectivo/i.test(m.n))?.n) : '', m: fix2(Math.round(a.monto * tc * 100)), av: a }; return drawPase(); }
+  const c = S.cats.find(c => c.id === a.cat), r = { id, fecha: a.fecha, tipo: 'gasto', cat: c.id, cn: c.n, monto: a.monto, mon: a.mon, tc: S.mons.find(m => m.c === a.mon).tc, nota: a.comercio, med: a.med, cuenta: 0, debe: '', foto: '', cuotas: 0 };
+  const old = S.out; S.out = (G.get('out:' + email) || []).filter(x => x.id !== id).concat(r); if (!keepOut()) { S.out = old; return toast('Tu navegador no deja guardar datos. Sal del modo privado e inténtalo otra vez.'); }
+  SND.play('gasto'); render(); drawAvisos(); const al = alerta(r); toast(al ? `Guardado. ${al}` : 'Guardado'); sync();
+}
+// Después de completar uno con el formulario, vuelve a la lista si quedan más.
+const sigueAv = () => setTimeout(() => { if (!D.open && porReg().length) avisos(); }, 80);
 async function online(f) { if (demo) return; if (!G.token()) throw Object.assign(new Error, { code: 'auth' }); await queue(async () => { if (!open) { await G.open(email, DEF); open = true; } await f(await G.load()); await pull(); }); st = ''; }
 function begin(mail) { email = mail; const d = G.get('data:' + mail); S = { ...copy(DEF), ...d, rows: d?.rows || [], subs: d?.subs || [], tras: d?.tras || [], metas: d?.metas || [], outT: G.get('outt:' + mail) || [], out: G.get('out:' + mail) || [], bad: d?.bad || 0 }; loadPH(mail).then(() => { if (PH.size && S && !demo && st !== 'busy' && G.token()) sync(); }); }
 
@@ -305,7 +360,7 @@ const V = {
   inicio() {
     const r = of(ym), a = sum(r, 'ingreso'), g = sum(r, 'gasto'), n = a - g, l = order(r);
     return `<section class="hero">${mes()}<div class="fig">${n < 0 ? 'Gastaste de más' : 'Te queda este mes'}<b>${esc(money(Math.abs(n)))}</b>${alDia() ? `<span class="dia">${esc(alDia())}</span>` : ''}</div><button class="pet" data-anim="llama" aria-label="Escuchar a la llama"></button><button class="vest" data-a="ropa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.6 6.4a2.4 2.4 0 1 1 3.5 2.1c-.7.4-1.1.8-1.1 1.6v.6l8.3 5.2c1.3.8.7 2.6-.8 2.6H4.5c-1.5 0-2.1-1.8-.8-2.6L12 10.7"/></svg>Vestir</button><div class="weave"></div></section>
-<div class="pad">${col(`${askCards()}${cards().filter(x => x.k <= 5).map(x => `<div class="tc ${x.k < 0 ? 'late' : ''}">${tag(x.m.n)}<span><b>Paga tu tarjeta</b><small>${when(x)}</small></span><button data-card="${esc(x.m.id)}">Ya la pagué</button></div>`).join('')}<div class="duo"><div><small>Ingresos</small><b>${esc(money(a))}</b></div><div><small>Gastos</small><b>${esc(money(g))}</b></div><div><small>Acumulado</small><b>${esc(money(acum(ym)))}</b></div></div>
+<div class="pad">${col(`${askCards()}${gmailCard()}${cards().filter(x => x.k <= 5).map(x => `<div class="tc ${x.k < 0 ? 'late' : ''}">${tag(x.m.n)}<span><b>Paga tu tarjeta</b><small>${when(x)}</small></span><button data-card="${esc(x.m.id)}">Ya la pagué</button></div>`).join('')}<div class="duo"><div><small>Ingresos</small><b>${esc(money(a))}</b></div><div><small>Gastos</small><b>${esc(money(g))}</b></div><div><small>Acumulado</small><b>${esc(money(acum(ym)))}</b></div></div>
 ${cuentas()}
 `, `<div class="sec row"><h2>Movimientos</h2><button class="lnk" data-v="movs">Ver todos</button></div>${l.slice(0, PC.matches ? 10 : 6).map(item).join('') || '<p class="mut" style="padding:14px 0">Nada registrado este mes. Toca el Inti para empezar.</p>'}`)}</div>`;
   },
@@ -345,12 +400,13 @@ ${fijos()}${cuotas()}
 <div class="set row"><div>Categorías y límites<small>Agrega, renombra, oculta o borra</small></div><button class="lnk" data-a="cats">Editar</button></div>
 <div class="set row"><div>Medios de pago y tarjetas<small>${S.meds.filter(m => !m.off).map(m => tag(m.n)).join(', ')}</small>${cards().map(x => `<small>${tag(x.m.n)}: ${when(x).toLowerCase()}</small>`).join('')}</div><button class="lnk" data-a="meds">Editar</button></div>
 <div class="set row"><div>Dónde te pagan<small>${aPagar().map(m => `${tag(m.n)} ${esc(m.num)}`).join('<br>') || 'Tu Yape, Plin o cuenta para cobrar'}</small></div><button class="lnk" data-a="nums">Editar</button></div>
+${gmailSet()}
 <div class="set row"><div>Sonidos<small>${SND.off ? 'Apagados' : 'Encendidos'}</small></div><button class="lnk" data-a="mute">${SND.off ? 'Encender' : 'Apagar'}</button></div>${SND.off ? '' : `<div class="set row"><div>Probar sonido<small>Si no lo oyes, sube el volumen ${PC.matches ? 'de tu PC' : 'con los botones del celular'}</small></div><button class="lnk" data-a="prueba">Escuchar</button></div>${'audioSession' in navigator ? `<div class="set row"><div>Con el iPhone en silencio<small>${SND.fuerte ? 'Suena igual. Puede pausar tu música' : 'No suena'}</small></div><button class="lnk" data-a="fuerte">${SND.fuerte ? 'Que no suene' : 'Que suene'}</button></div>` : ''}`}
 <div class="set row"><div>Monedas<small>Principal: ${esc(main().s)}${S.mons.length > 1 ? '. También ' + esc(S.mons.slice(1).map(m => m.s).join(', ')) : ''}</small></div><button class="lnk" data-a="mons">Editar</button></div>
 ${G.url() && !demo ? `<div class="set row"><div>Tu hoja de Google<small>${S.bad ? `${S.bad} filas no tienen fecha o monto válido y no se cuentan` : 'Aquí se guardan todos tus datos'}</small></div><a href="${G.url()}" target="_blank" rel="noopener">Abrir</a></div>` : ''}
 ${alone ? '' : `<div class="set"><div class="row"><div>Tenerla como app<small>${prompt ? 'Queda con su ícono en tu pantalla de inicio' : ios ? 'En Safari, toca Compartir y luego «Agregar a inicio»' : 'En el menú del navegador, elige «Instalar app» o «Agregar a pantalla de inicio»'}</small></div>${prompt ? '<button class="lnk" data-a="install">Instalar</button>' : ''}</div></div>`}
 <div class="set row"><div>${demo ? 'Estás en el ejemplo' : 'Tu cuenta'}<small>${demo ? 'Nada se guarda' : esc(email)}</small></div><button class="lnk" data-a="out">${demo ? 'Salir del ejemplo' : 'Cerrar sesión'}</button></div>
-<p class="mut" style="padding-top:14px">Versión 1.20. Imágenes hechas con IA en Canva.</p>
+<p class="mut" style="padding-top:14px"><button class="ver" data-a="ver">Versión 1.20.</button> Imágenes hechas con IA en Canva.</p>
 <p style="padding-top:16px"><a class="lnk" href="privacidad.html">Privacidad</a></p></div>`,
 };
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -395,17 +451,18 @@ const petGo = n => { if (n === 'nino') baile ? quieto() : fiesta(); else if (n =
 const D = $('#dlg'); let F = null;
 const show = h => { D.innerHTML = h; if (!D.open) D.showModal(); };
 const bad = t => { SND.play('error'); const e = D.querySelector('.err'); e.textContent = t; e.hidden = false; e.scrollIntoView({ block: 'nearest' }); };
-function entry(r) {
-  F = r ? { k: 'mov', r, tipo: r.tipo, cat: r.cat, med: r.med || '', cu: r.cuotas > 1 ? String(r.cuotas) : '' } : { k: 'mov', tipo: 'gasto', cat: '', med: '', cu: '' };
+// a: aviso del correo, para completar antes de guardar
+function entry(r, a) {
+  F = r ? { k: 'mov', r, tipo: r.tipo, cat: r.cat, med: r.med || '', cu: r.cuotas > 1 ? String(r.cuotas) : '' } : { k: 'mov', tipo: 'gasto', cat: a?.cat || '', med: a?.med || '', cu: '', av: a, date: !!a };
   // Partes iguales quedan automáticas; las que se escribieron a mano, o ya se pagaron, quedan fijas.
   const ps = r && people(r); if (ps?.length) { const T = Math.round((r.cuenta || 0) * 100) || Math.round(r.monto * 100) + ps.reduce((s, p) => s + p.c, 0), fix = p => (p.c / 100).toFixed(2); F.T = T; F.eq = true; F.otro = !r.monto && ps.length === 1; F.sp = ps.map(p => ({ n: p.n, a: p.paid ? fix(p) : '', paid: p.paid })); if (split(T).l.some((c, i) => c !== ps[i].c)) { F.eq = false; F.sp.forEach((p, i) => p.a = fix(ps[i])); } }
   const mons = S.mons.slice(); if (r && !mons.some(m => m.c === r.mon)) mons.push({ c: r.mon, s: r.mon, tc: r.tc });
-  const d = r ? null : G.get('draft'); if (d) { F.tipo = d.tipo; F.cat = d.cat; F.med = d.med || ''; F.sp = d.sp; F.eq = d.eq; F.otro = d.otro; F.cu = d.cu || ''; F.rep = d.rep || ''; }
+  const d = r || a ? null : G.get('draft'); if (d) { F.tipo = d.tipo; F.cat = d.cat; F.med = d.med || ''; F.sp = d.sp; F.eq = d.eq; F.otro = d.otro; F.cu = d.cu || ''; F.rep = d.rep || ''; }
   show(`<form novalidate><div class="row"><h2>${r ? 'Editar registro' : 'Nuevo registro'}</h2><button type="button" data-a="close">Cerrar</button></div><div class="seg" id="ft" style="margin-top:8px"></div>
-<div class="mq"><label for="fm" id="fl">Monto</label><div class="mz">${mons.length > 1 ? `<select id="fk" aria-label="Moneda">${mons.map(m => `<option value="${esc(m.c)}">${esc(m.s)}</option>`).join('')}</select>` : `<i>${esc(mons[0]?.s || main().s)}</i>`}<input id="fm" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(r ? (F.sp ? F.T / 100 : r.monto).toFixed(2) : d?.monto)}"></div>${KIPU}</div>
-<div class="rul cat" id="fc" role="group" aria-label="Categoría, desliza para girar"></div><label id="fpl"></label><div class="chips" id="fp"></div><div id="fq"></div><div id="fr"></div><label>Fecha<input id="ff" type="date" value="${r ? r.fecha : today()}"></label><p id="fh" class="mut" role="status"></p><label>Nota (opcional)<input id="fn" maxlength="200" autocomplete="off" value="${esc(r ? r.nota : d?.nota)}"></label><div class="foto" id="fo"></div><div id="fs"></div>
+<div class="mq"><label for="fm" id="fl">Monto</label><div class="mz">${mons.length > 1 ? `<select id="fk" aria-label="Moneda">${mons.map(m => `<option value="${esc(m.c)}">${esc(m.s)}</option>`).join('')}</select>` : `<i>${esc(mons[0]?.s || main().s)}</i>`}<input id="fm" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(r ? (F.sp ? F.T / 100 : r.monto).toFixed(2) : a ? a.monto.toFixed(2) : d?.monto)}"></div>${KIPU}</div>
+<div class="rul cat" id="fc" role="group" aria-label="Categoría, desliza para girar"></div><label id="fpl"></label><div class="chips" id="fp"></div><div id="fq"></div><div id="fr"></div><label>Fecha<input id="ff" type="date" value="${r ? r.fecha : a ? a.fecha : today()}"></label><p id="fh" class="mut" role="status"></p><label>Nota (opcional)<input id="fn" maxlength="200" autocomplete="off" value="${esc(r ? r.nota : a ? a.comercio : d?.nota)}"></label><div class="foto" id="fo"></div><div id="fs"></div>
 <p class="err" role="alert" hidden></p><button class="main" style="margin-top:18px">Guardar</button>${r ? '<button type="button" class="lnk" style="width:100%;margin-top:6px" data-a="del">Borrar</button>' : ''}</form>`);
-  if ($('#fk')) $('#fk').value = r ? r.mon : mons.some(m => m.c === d?.mon) ? d.mon : mons[0].c; pick(); drawSplit(); drawCu(); drawRep(); drawFoto(); nudos(); document.fonts?.ready.then(nudos); if (!r) $('#fm').focus();
+  if ($('#fk')) $('#fk').value = r ? r.mon : a ? a.mon : mons.some(m => m.c === d?.mon) ? d.mon : mons[0].c; pick(); drawSplit(); drawCu(); drawRep(); drawFoto(); nudos(); document.fonts?.ready.then(nudos); if (!r && !a) $('#fm').focus();
   if (r && (r.foto || PH.has(r.id) || DEMOPH[r.id])) seeFoto(r);
 }
 const CAM = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.500"/></svg>';
@@ -430,7 +487,7 @@ function pick() {
 let fc = $('#fc'); const cs = S.cats.filter(c => c.t === F.tipo && (!c.off || c.id === F.r?.cat)).concat(vieja());
   if (fc.dataset.t !== F.tipo) {
     // Empieza en la que más usas. Si un registro viejo tiene una categoría que ya no existe, no elige por ti.
-    if (!cs.some(c => c.id === F.cat)) { const u = {}; all().forEach(r => { if (r.tipo === F.tipo) u[r.cat] = (u[r.cat] || 0) + 1; }); F.cat = F.r?.tipo === F.tipo ? '' : cs.slice().sort((a, b) => (u[b.id] || 0) - (u[a.id] || 0))[0]?.id || ''; }
+    if (!cs.some(c => c.id === F.cat)) { const u = {}; all().forEach(r => { if (r.tipo === F.tipo) u[r.cat] = (u[r.cat] || 0) + 1; }); F.cat = F.r?.tipo === F.tipo || F.av && F.tipo === 'gasto' ? '' : cs.slice().sort((a, b) => (u[b.id] || 0) - (u[a.id] || 0))[0]?.id || ''; }
     // Elemento nuevo: así los avisos de la ruleta anterior no siguen vivos y no cambian la categoría.
     const nu = fc.cloneNode(false); fc.replaceWith(nu); fc = nu; fc.dataset.t = F.tipo; fc.innerHTML = cs.map(c => `<button type="button" data-fc="${esc(c.id)}" aria-label="${esc(c.n)}"><span class="rc" style="--h:${tono(c)}">${CATI(c)}<b>${esc(c.n)}</b></span></button>`).join(''); rueda(fc, F.cat, { cae: 5, giro: 5, cb: v => { F.cat = v; elegida(); draft(); } });
   } elegida();
@@ -533,7 +590,7 @@ async function saveMov(btn) {
   if (!(m > 0)) return bad('Escribe un monto mayor que cero, con dos decimales como máximo.'); if (!c) return bad('Elige una categoría.'); if (!F.med && !F.r && S.meds.some(m => !m.off)) return bad(F.tipo === 'gasto' ? 'Elige cómo lo pagaste.' : 'Elige cómo lo recibiste.'); if (!/^\d{4}-\d\d-\d\d$/.test(f) || f < '1950') return bad('Elige una fecha.');
   const mon = $('#fk')?.value || F.r?.mon || main().c, tc = F.r?.mon === mon ? F.r.tc : S.mons.find(x => x.c === mon)?.tc || 1;
   const nq = isCred(F.med) && F.tipo === 'gasto' && (F.cu !== '' || F.cuo) ? Number(F.cu) : 0; if (nq !== 0 && !cuOk(nq) || F.cuo && F.tipo === 'gasto' && isCred(F.med) && !cuOk(nq)) return bad('Escribe en cuántas cuotas, entre 2 y 60.');
-  const r = { id: F.r?.id || crypto.randomUUID(), fecha: f, tipo: F.tipo, cat: c.id, cn: c.n, monto: m, mon, tc, nota: $('#fn').value.trim(), med: F.med, cuenta: 0, debe: '', cuotas: nq };
+  const r = { id: F.r?.id || F.av?.id || crypto.randomUUID(), fecha: f, tipo: F.tipo, cat: c.id, cn: c.n, monto: m, mon, tc, nota: $('#fn').value.trim(), med: F.med, cuenta: 0, debe: '', cuotas: nq };
   r.foto = F.r && !F.quit ? all().find(x => x.id === r.id)?.foto || '' : '';
   if (F.r && people(F.r) === null) { r.cuenta = F.r.cuenta; r.debe = F.r.debe; }
   else if (F.sp && F.tipo === 'gasto') {
@@ -560,7 +617,7 @@ async function saveMov(btn) {
     else { const before = S.out; S.out = (G.get('out:' + email) || []).filter(x => x.id !== r.id).concat(r); if (!keepOut()) { S.out = before; return bad('Tu navegador no deja guardar datos. Sal del modo privado e inténtalo otra vez.'); } if (F.r) putT(inT, noT); }
     G.put('draft', null);
   }
-  if (fijo && demo) recur(); SND.play(F.r ? 'listo' : r.tipo); const ed = !!F.r, cta = acct(r.med), sal = saldo(cta), queda = sal != null && f >= cta.desde && f <= today() ? isCard(cta) ? `. Debes ${money(sal)} en esa tarjeta` : `. Te quedan ${money(sal)} en ${cta.n}` : ''; ym = f.slice(0, 7); D.close(); render(); const al = alerta(r); toast(al ? `Guardado. ${al}` : fijo ? `Guardado. Se repetirá cada ${fijo.cada}` : ed ? 'Cambio guardado' : demo || G.token() ? r.cuotas > 1 && !owed(r) ? `Guardado en ${r.cuotas} cuotas` : owed(r) ? `Guardado. Te deben ${money(owed(r), sym(r))}` : 'Guardado' + queda : 'Guardado en este celular. Entra para enviarlo a tu hoja.'); if (!demo && (waiting() || PH.size || fijo)) sync();
+  if (fijo && demo) recur(); SND.play(F.r ? 'listo' : r.tipo); const ed = !!F.r, cta = acct(r.med), sal = saldo(cta), queda = sal != null && f >= cta.desde && f <= today() ? isCard(cta) ? `. Debes ${money(sal)} en esa tarjeta` : `. Te quedan ${money(sal)} en ${cta.n}` : ''; ym = f.slice(0, 7); if (F.av) sigueAv(); D.close(); render(); const al = alerta(r); toast(al ? `Guardado. ${al}` : fijo ? `Guardado. Se repetirá cada ${fijo.cada}` : ed ? 'Cambio guardado' : demo || G.token() ? r.cuotas > 1 && !owed(r) ? `Guardado en ${r.cuotas} cuotas` : owed(r) ? `Guardado. Te deben ${money(owed(r), sym(r))}` : 'Guardado' + queda : 'Guardado en este celular. Entra para enviarlo a tu hoja.'); if (!demo && (waiting() || PH.size || fijo)) sync();
 }
 let lost = []; // cobros que se fueron con el último registro borrado, por si se deshace
 async function delMov(btn) {
@@ -570,6 +627,7 @@ async function delMov(btn) {
   catch (e) { btn.disabled = false; bad(say(e)); }
 }
 async function drop(id) {
+  if (id.startsWith('correo-')) echa(id); // borrado a propósito: el aviso no vuelve a salir
   const r = all().find(r => r.id === id), ct = TR().filter(t => t.id.startsWith(`cobro-${id}-`)); lost = ct; if (ct.length && (demo || S.out.some(r => r.id === id) && !G.token())) putT([], ct.map(t => t.id));
   if (demo) S.rows = S.rows.filter(r => r.id !== id); else if (S.out.some(r => r.id === id) && !G.token()) { S.out = S.out.filter(r => r.id !== id); keepOut(); } else await online(async () => { S.out = (G.get('out:' + email) || []).filter(r => r.id !== id); keepOut(); if (ct.length) await delT(ct.map(t => t.id)); await G.remove(id).catch(e => { if (e.code !== 'missing') throw e; }); await G.trash(r?.foto, true); });
 }
@@ -609,8 +667,8 @@ function drawPase() {
 }
 function savePase() {
   const m = cash($('#pm').value); if (!(m > 0)) return bad('Escribe un monto mayor que cero.'); if (!F.de || !F.a) return bad('Elige de dónde sale y a dónde entra.'); if (F.de === F.a) return bad('Elige dos cuentas distintas.');
-  const t = { id: F.id, fecha: today(), k: 'pase', de: F.de, a: F.a, monto: m, nota: '' }; if (!putT([t], [])) return bad('Tu navegador no deja guardar datos. Sal del modo privado e inténtalo otra vez.');
-  D.close(); render(); SND.play('desliza'); toast(`Pasaste ${money(Math.round(m * 100))} de ${t.de} a ${t.a}`, () => quitT(t.id)); if (!demo) sync();
+  const t = { id: F.id, fecha: F.fecha || today(), k: 'pase', de: F.de, a: F.a, monto: m, nota: '' }; if (!putT([t], [])) return bad('Tu navegador no deja guardar datos. Sal del modo privado e inténtalo otra vez.');
+  if (F.av) sigueAv(); D.close(); render(); SND.play('desliza'); toast(`Pasaste ${money(Math.round(m * 100))} de ${t.de} a ${t.a}`, () => quitT(t.id)); if (!demo) sync();
 }
 async function quitT(id, b) {
   if (busy) return; busy = true; if (b) b.disabled = true; try { if (demo || S.outT.some(t => t.id === id) && !G.token()) putT([], [id]); else await online(() => delT([id])); if (D.open) D.close(); render(); SND.play('borra'); toast('Borrado. Tus saldos volvieron a como estaban'); } catch (e) { if (D.open) D.close(); fail(e); } finally { busy = false; }
@@ -701,14 +759,14 @@ async function saveMons(btn) {
 
 /* acciones */
 const A = {
-  login: () => { if (inapp) return; G.login({ hint: email }); }, demo: goDemo, ropa: vestir, nmeta: () => nmeta(), emeta: () => nmeta(F.m), bmeta: borraMeta, sacar: () => aporte(true), sync, prueba: () => SND.play('ingreso'), fuerte: () => { SND.silencio(!SND.fuerte); SND.play('listo'); render(); }, sintc: () => { G.put('sintc', true); render(); }, contc: b => addCards(b), pausa, finsub, mute: () => { SND.mute(!SND.off); SND.play('listo'); render(); }, add: () => entry(), cats, mons, meds, nums, pase, pagar: () => pagar(F.m.id), solo: b => { const id = F.m.id; D.close(); payCard(id, null, b); },
+  login: () => { if (inapp) return; G.login({ hint: email }); }, demo: goDemo, ropa: vestir, avisos, ver, infogmail, gmail, desgmail, busca: () => busca(true), nmeta: () => nmeta(), emeta: () => nmeta(F.m), bmeta: borraMeta, sacar: () => aporte(true), sync, prueba: () => SND.play('ingreso'), fuerte: () => { SND.silencio(!SND.fuerte); SND.play('listo'); render(); }, sintc: () => { G.put('sintc', true); render(); }, contc: b => addCards(b), pausa, finsub, mute: () => { SND.mute(!SND.off); SND.play('listo'); render(); }, add: () => entry(), cats, mons, meds, nums, pase, pagar: () => pagar(F.m.id), solo: b => { const id = F.m.id; D.close(); payCard(id, null, b); },
   nofoto: () => { F.foto = null; F.quit = true; F.src = null; drawFoto(); }, zoom: b => b.classList.toggle('big'),
   split: b => { F.sp = [{ n: '', a: '' }, { n: '', a: '' }, { n: '', a: '' }]; F.eq = true; F.otro = false; F.pop = true; SND.music(); drawSplit(); draft(); }, otro: () => { F.sp = [{ n: '', a: '' }]; F.eq = true; F.otro = true; drawSplit(); draft(); D.querySelector('[data-p]').focus(); }, nosplit: () => { F.sp = null; F.otro = false; SND.stop(); drawSplit(); draft(); }, plus: () => { if (F.sp.length < 29) F.sp.push({ n: '', a: '' }); drawSplit(); draft(); }, less: () => { F.sp.pop(); drawSplit(); draft(); }, close: () => D.close(), del: b => delMov(b), more: () => { lim += 60; $('#list').innerHTML = list(); },
   install: async () => { const p = prompt; prompt = null; await p.prompt(); render(); },
   out: () => {
     if (demo) { demo = false; S = null; msg = ''; boot2(); return; }
     const left = waiting() + PH.size; if (left && !A.sure) { A.sure = true; toast(`Tienes ${left} sin enviar a tu hoja y se perderían. Toca otra vez para cerrar sesión.`); return; }
-    A.sure = false; ['llama:' + email, 'data:' + email, 'out:' + email, 'outt:' + email, 'token', 'email', 'draft'].forEach(k => G.put(k, null)); [...PH].forEach(id => delPH(id).catch(() => {})); S = null; email = ''; open = false; msg = ''; last = 0; view = 'inicio'; render();
+    A.sure = false; olvidaCo(email); ['llama:' + email, 'data:' + email, 'out:' + email, 'outt:' + email, 'token', 'email', 'draft'].forEach(k => G.put(k, null)); [...PH].forEach(id => delPH(id).catch(() => {})); S = null; email = ''; open = false; msg = ''; last = 0; view = 'inicio'; render();
   },
 };
 // Deslizar a la derecha muestra el tachito.
@@ -727,10 +785,10 @@ app.addEventListener('pointerup', drop2); app.addEventListener('pointercancel', 
 $('#app').onclick = e => { if (moved) { moved = false; return; } const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.b) return swipeDel(b); if (d.pay) return pay(d.id, +d.pay, true, b); if (d.ask) { askC.has(d.ask) ? askC.delete(d.ask) : askC.add(d.ask); render(); return $(`[data-ask="${d.ask}"]`)?.focus(); } if (d.card) return some() && accts().length ? pagar(d.card, true) : payCard(d.card, null, b); if (d.cta) { if (b.classList.contains('on')) return cuenta(d.cta); return RU.get(b.parentElement).ve(b); } if (d.met) return b.classList.contains('on') ? meta(d.met) : RU.get(b.parentElement).ve(b); if (d.anim) return petGo(d.anim); if (d.sub) return subEdit(d.sub); if (d.e && opened) return shut(); if (d.a) return A[d.a](b); if (d.v) { const from = view; view = d.v; q = ''; lim = 60; render(); scrollTo(0, 0); if (view === 'reporte' && from !== view) petGo($('main .pet').dataset.anim); } if (d.m) { ym = shift(ym, +d.m); lim = 60; render(); $(`[data-m="${d.m}"]`)?.focus(); } if (d.s) { ym = d.s; render(); $(`[data-s="${d.s}"]`)?.focus(); } if (d.t) { tipo = d.t; render(); $(`[data-t="${d.t}"]`)?.focus(); }
   if (d.e) { const r = all().find(r => r.id === d.e); if (r?.ext) toast(EXT); else if (r) entry(r); } };
 $('#app').oninput = e => { if (e.target.id === 'q') { q = e.target.value; lim = 60; $('#list').innerHTML = list(); } };
-D.onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.a) return A[d.a](b); if (d.cob != null) return pay(F.id, F.i, true, b, d.cob); if (d.mas) { $('#gx').value = d.mas; return; } if (d.qm) return quitM([d.qm], b); if (d.tm) { const v = $('#gn').value.trim(); if (!v || METAS.L.some(x => x[1] === v)) $('#gn').value = d.tm === 'otra' ? '' : METAS.L.find(x => x[0] === d.tm)[1]; F.t = d.tm; D.querySelectorAll('[data-tm]').forEach(x => x.setAttribute('aria-pressed', x === b)); return; } if (d.quit) { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = '¿Seguro?'; return; } return quitT(d.quit, b); } if (d.dis) { F.dis = d.dis; return drawDis(); } if (d.mto) { $('#pm').value = d.mto; return; } if (d.de) { F[d.de] = F[d.de] === d.n ? '' : d.n; if (F.k === 'pase') { F.m = $('#pm').value; drawPase(); } else $('#pde').innerHTML = pickCta(F.de, 'de'); return; } if (d.ft) { F.tipo = d.ft; F.cat = ''; pick(); drawSplit(); drawCu(); drawRep(); } if (d.fc) { F.cat = d.fc; elegida(); draft(); RU.get($('#fc')).ve(b); } if (d.fp) { F.med = F.med === d.fp ? '' : d.fp; pick(); drawCu(); drawRep(); draft(); } if (d.rep != null) { F.rep = d.rep; drawRep(); draft(); } if (d.cuo) { F.cuo = d.cuo === '1'; F.cu = ''; drawCu(); drawRep(); draft(); if (F.cuo) $('#fq').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } if (d.cu) { F.cu = d.cu; $('#fqn').value = d.cu; inter(); calcCu(); calc(); draft(); } if (d.eq) { F.eq = d.eq === '1'; F.sp.forEach(p => { if (!p.paid) p.a = ''; }); drawSplit(); draft(); } if (d.paid) { const p = F.sp[d.paid], T = Math.round(cash($('#fm').value) * 100); if (T > 0 && p.a === '') { const c = split(T).l[d.paid]; if (c > 0) p.a = (c / 100).toFixed(2); } p.paid = !p.paid; drawSplit(); }
+D.onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.av) return avisoDo(d.av, d.h); if (d.a) return A[d.a](b); if (d.cob != null) return pay(F.id, F.i, true, b, d.cob); if (d.mas) { $('#gx').value = d.mas; return; } if (d.qm) return quitM([d.qm], b); if (d.tm) { const v = $('#gn').value.trim(); if (!v || METAS.L.some(x => x[1] === v)) $('#gn').value = d.tm === 'otra' ? '' : METAS.L.find(x => x[0] === d.tm)[1]; F.t = d.tm; D.querySelectorAll('[data-tm]').forEach(x => x.setAttribute('aria-pressed', x === b)); return; } if (d.quit) { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = '¿Seguro?'; return; } return quitT(d.quit, b); } if (d.dis) { F.dis = d.dis; return drawDis(); } if (d.mto) { $('#pm').value = d.mto; return; } if (d.de) { F[d.de] = F[d.de] === d.n ? '' : d.n; if (F.k === 'pase') { F.m = $('#pm').value; drawPase(); } else $('#pde').innerHTML = pickCta(F.de, 'de'); return; } if (d.ft) { F.tipo = d.ft; F.cat = ''; pick(); drawSplit(); drawCu(); drawRep(); } if (d.fc) { F.cat = d.fc; elegida(); draft(); RU.get($('#fc')).ve(b); } if (d.fp) { F.med = F.med === d.fp ? '' : d.fp; pick(); drawCu(); drawRep(); draft(); } if (d.rep != null) { F.rep = d.rep; drawRep(); draft(); } if (d.cuo) { F.cuo = d.cuo === '1'; F.cu = ''; drawCu(); drawRep(); draft(); if (F.cuo) $('#fq').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } if (d.cu) { F.cu = d.cu; $('#fqn').value = d.cu; inter(); calcCu(); calc(); draft(); } if (d.eq) { F.eq = d.eq === '1'; F.sp.forEach(p => { if (!p.paid) p.a = ''; }); drawSplit(); draft(); } if (d.paid) { const p = F.sp[d.paid], T = Math.round(cash($('#fm').value) * 100); if (T > 0 && p.a === '') { const c = split(T).l[d.paid]; if (c > 0) p.a = (c / 100).toFixed(2); } p.paid = !p.paid; drawSplit(); }
   const redraw = () => F.k === 'meds' ? drawMeds() : drawCats();
   if (d.new) { F.l.push({ id: crypto.randomUUID().slice(0, 8), n: '', t: d.new, lim: 0, off: false }); redraw(); D.querySelector(`[data-i="${F.l.length - 1}"]`).focus(); } if (d.addm != null) { F.l.push({ id: crypto.randomUUID().slice(0, 8), n: d.addm, off: false, card: !!d.card, dia: '', con: esPlin(d.addm) ? conPlin() : '' }); drawMeds(); const i = F.l.length - 1; D.querySelector(`[data-i="${i}"][data-k="${d.addm && d.card ? 'dia' : 'n'}"]`).focus(); } if (d.hide) { F.l[d.hide].off = !F.l[d.hide].off; redraw(); } if (d.del) { const m = F.l[d.del]; if (S[F.k].some(x => x.id === m.id)) m.del = !m.del; else F.l.splice(d.del, 1); redraw(); D.querySelector(`[data-del="${d.del}"]`)?.focus({ preventScroll: true }); } if (d.rm) { F.l.splice(d.rm, 1); drawMons(); } };
-const draft = () => { if (F?.k === 'mov' && !F.r) G.put('draft', { tipo: F.tipo, cat: F.cat, monto: $('#fm').value, nota: $('#fn').value, mon: $('#fk')?.value, med: F.med, sp: F.sp, eq: F.eq, otro: F.otro, cu: F.cu, rep: F.rep }); };
+const draft = () => { if (F?.k === 'mov' && !F.r && !F.av) G.put('draft', { tipo: F.tipo, cat: F.cat, monto: $('#fm').value, nota: $('#fn').value, mon: $('#fk')?.value, med: F.med, sp: F.sp, eq: F.eq, otro: F.otro, cu: F.cu, rep: F.rep }); };
 D.oninput = e => { const er = D.querySelector('.err'); if (er) er.hidden = true; const { i, k, p, f } = e.target.dataset; if (p) F.sp[p][f] = e.target.value; if (F.k === 'mov') { const id = e.target.id; if (id === 'fqn') { F.cu = e.target.value.replace(/\D/g, ''); inter(); } if (id === 'fqm') inter(); if (id === 'fm' && $('#fqm')) $('#fqm').value = ''; calc(); } if (k) F.l[i][k] = e.target.value; if (e.target.id === 'ff') { F.date = true; hint(); calcCu(); calcRep(); } draft(); };
 D.onchange = e => { if (e.target.id === 'fcob') F.cob = e.target.value; if (e.target.id === 'co' && F.k === 'cuenta' && !isCard(F.m)) $('#csal').hidden = !!e.target.value; if (e.target.id === 'fi') return takeFoto(e.target.files[0]); if (e.target.id === 'fk') calc(); if (e.target.id === 'ma' && e.target.value) { F.l.push({ c: e.target.value, s: COMMON[e.target.value], tc: '' }); drawMons(); } if (e.target.id === 'mm') { const c = e.target.value; F.l = [{ c, s: COMMON[c] || c, tc: 1 }]; drawMons(); } };
 D.onsubmit = e => { e.preventDefault(); const b = D.querySelector('.main'); if (b.disabled) return; ({ mov: saveMov, cats: saveCats, mons: saveMons, meds: saveMeds, nums: saveNums, sub: saveSub, pase: savePase, cuenta: saveCuenta, pago: savePago, cobro: () => {}, meta: () => aporte(false), nmeta: saveMeta })[F.k](b); };
@@ -759,12 +817,13 @@ function updates() {
   sw.register('sw.js', { updateViaCache: 'none' }).then(r => { document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {});
 }
 function boot() {
-  const c = G.capture(); 
+  const cg = window.CORREO?.captura(), c = cg ? null : G.capture(); // Gmail primero: cada respuesta de Google vuelve a quien la pidió
+  if (cg) setTimeout(() => toast(cg.ok ? 'Gmail conectado' : cg.error === 'access_denied' ? 'No diste el permiso. Gmail no quedó conectado.' : cg.error === 'scope' ? 'Falta marcar el permiso para leer el correo.' : 'Google no completó la conexión. Inténtalo otra vez.'), 900);
   if (c?.error && !c.silent) msg = c.error === 'access_denied' ? 'No diste el permiso, así que no se puede crear tu hoja.' : c.error === 'scope' ? 'Falta marcar el permiso para crear tu hoja. Entra otra vez y acéptalo.' : 'Google no completó el ingreso. Inténtalo otra vez.';
   const em = G.get('email');
   // Renueva el permiso sin mostrar nada. En el ícono de iPhone no, porque saldría de la app.
   if (!c && em && CONFIG.CLIENT_ID && !G.token() && navigator.onLine && !(ios && alone) && Date.now() - (G.get('silent') || 0) > 600000) { G.put('silent', Date.now()); return G.login({ silent: true, hint: em }); }
-  const quick = !!c || matchMedia('(prefers-reduced-motion:reduce)').matches, s = $('#splash'), end = () => { s.classList.add('out'); setTimeout(() => s.remove(), 500); };
+  const quick = !!c || !!cg || matchMedia('(prefers-reduced-motion:reduce)').matches, s = $('#splash'), end = () => { s.classList.add('out'); setTimeout(() => s.remove(), 500); };
   kid = s.querySelector('img');
   // Espera a que el dibujo cargue, sin demorar a quien tiene mala conexión.
   s.onclick = () => { end(); if (!S && !G.get('email') && !baile) fiesta(); }; if (quick) setTimeout(end, 500); else { let go = () => { go = () => {}; setTimeout(end, 3200); }; kid.complete ? go() : (kid.onload = kid.onerror = () => go(), setTimeout(() => go(), 1500)); }

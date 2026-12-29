@@ -193,3 +193,6 @@ dialog{width:min(580px,94vw);max-height:min(94dvh,980px);padding:24px 28px 26px}
 @media(min-width:760px){#ropero{width:min(94vw,1060px);height:min(92dvh,640px);margin:auto;border-radius:22px}#ropero[open]{grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr)}.rv header{padding-top:8px}.rt button{padding-inline:4px}.rv canvas{height:auto;width:min(100%,540px);align-self:center}}
 @media(min-width:1000px){.hero .vest{left:auto;right:310px;bottom:36px}}
 @media(min-width:1000px) and (hover:hover){#ropero .rs:hover{background:#ffffff40}}
+/* gastos desde Gmail */
+.avi{border-bottom:1px solid var(--line);padding:16px 0 12px}.avi>small{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:3px}.avi p{margin-top:8px;font-size:15px}.avi .row b:first-child{overflow-wrap:anywhere}.avi .fin{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:10px}.avi .fin button{background:var(--soft);min-height:44px;padding-inline:16px}.avi .fin .tacho{background:none;width:44px;padding:0;margin-right:auto}.avi .fin .si{background:var(--ink);color:var(--bg)}
+.ver{all:unset;touch-action:manipulation}.ver:focus-visible{outline:3px solid var(--acc)}
