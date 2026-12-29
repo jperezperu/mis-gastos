@@ -129,3 +129,11 @@ dialog{overflow-x:hidden}dialog form{max-width:100%}input[type=date]{-webkit-app
 .tipos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}.tipos button{padding:4px 4px 8px;border:2px solid var(--line);border-radius:16px;font-size:13px;font-weight:500;line-height:1.2;background:none;color:inherit}.tipos .es{display:block;border-radius:11px;margin-bottom:6px}.tipos [aria-pressed=true]{border-color:var(--acc);font-weight:700}#mr{font-weight:600;margin:4px 0 0}
 .login button.pet{width:min(100%,360px,48vh)}.login .pet img{-webkit-mask:linear-gradient(90deg,#0000,#000 11% 89%,#0000),linear-gradient(#0000,#000 5% 94%,#0000);-webkit-mask-composite:source-in;mask:linear-gradient(90deg,#0000,#000 11% 89%,#0000) intersect,linear-gradient(#0000,#000 5% 94%,#0000)}
 @media (prefers-reduced-motion:no-preference){.pet img.baila{transform-origin:50% 88%;animation:baila .896s ease-in-out infinite}}@keyframes baila{0%,50%,100%{transform:none}25%{transform:translateY(-7px) rotate(-2.5deg)}75%{transform:translateY(-7px) rotate(2.5deg)}}
+/* Interbank y BBVA */
+.logo.interbank{width:92px;height:17.5px;--ib1:light-dark(#0060a9,#fff);--ib2:light-dark(#00893f,#2fd07c)}.logo.bbva{width:60px;height:16px;color:light-dark(#004580,#fff)}
+[aria-pressed=true]>.tag>.logo.bbva{color:light-dark(#fff,#004580)}[aria-pressed=true]>.tag>.logo.interbank{--ib1:light-dark(#fff,#0060a9);--ib2:light-dark(#fff,#00893f)}
+.tj .logo.interbank{width:53px;height:10px;--ib1:#0060a9;--ib2:#007a38}.tj .logo.bbva{width:45px;height:12px;color:inherit}.tj.clasica .interbank,.tj.black .interbank{--ib1:#fff;--ib2:#fff}
+small .logo.interbank{width:53px;height:10px}small .logo.bbva{width:34px;height:9px}small .tj .logo.interbank{width:26px;height:5px}small .tj .logo.bbva{width:23px;height:6px}
+.rl .logo.interbank{width:158px;height:30px;--ib1:#fff;--ib2:#fff}.rl .logo.bbva{width:119px;height:32px;color:inherit}
+.f-interbank{background:linear-gradient(135deg,#008c45,#005c33)}.f-bbva{background:linear-gradient(135deg,#0a5aa8,#072146)}
+.tarj .rl .interbank{width:137px;height:26px;--ib1:#0060a9;--ib2:#007a38}.tarj .rl .bbva{width:97px;height:26px;color:#004580}.tarj.clasica .rl .interbank,.tarj.black .rl .interbank{--ib1:#fff;--ib2:#fff}.tarj.clasica .rl .bbva,.tarj.black .rl .bbva{color:#fff}
