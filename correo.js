@@ -3,10 +3,10 @@
 // Los avisos no se guardan ni salen del dispositivo: solo queda el gasto que la persona acepta, con ID «correo-<id del mensaje>».
 window.CORREO = (() => {
   const SCOPE = 'https://www.googleapis.com/auth/gmail.readonly', API = 'https://gmail.googleapis.com/gmail/v1/users/me/messages';
-  // PROVISIONAL: dominios por confirmar con correos reales. Solo se acepta el dominio exacto o un subdominio suyo.
+  // Solo se acepta el dominio exacto o un subdominio suyo. El del BCP está confirmado con un correo real; el de Yape, todavía no.
   const BANCOS = [
     { b: 'yape', n: 'Yape', dom: ['yape.pe', 'yape.com.pe'] },
-    { b: 'bcp', n: 'BCP', dom: ['bcp.com.pe', 'notificacionesbcp.com.pe', 'viabcp.com'] },
+    { b: 'bcp', n: 'BCP', dom: ['notificacionesbcp.com.pe'] },
   ];
   const get = k => { try { return JSON.parse(localStorage.getItem('mg:correo:' + k)); } catch { return null; } };
   const put = (k, v) => { try { v == null ? localStorage.removeItem('mg:correo:' + k) : localStorage.setItem('mg:correo:' + k, JSON.stringify(v)); } catch {} };
@@ -84,27 +84,34 @@ window.CORREO = (() => {
   }
   const MES = { ene: 1, feb: 2, mar: 3, abr: 4, may: 5, jun: 6, jul: 7, ago: 8, set: 9, sep: 9, oct: 10, nov: 11, dic: 12 };
   function fechaDe(t) {
-    const p = plano(t), a = p.match(/\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b/), b = p.match(/\b(\d{1,2})\s*(?:de\s+)?(ene|feb|mar|abr|may|jun|jul|ago|set|sep|oct|nov|dic)[a-z]*\.?\s*(?:de[l]?\s+)?(\d{4})\b/);
+    const p = plano(t), a = p.match(/\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b/), b = p.match(/\b(\d{1,2})\s*(?:de\s+)?(ene|feb|mar|abr|may|jun|jul|ago|set|sep|oct|nov|dic)[a-z]*[.,]*\s*(?:de[l]?\s+)?(\d{4})\b/);
     const [d, m, y] = a ? [+a[1], +a[2], +a[3]] : b ? [+b[1], MES[b[2]], +b[3]] : [];
     if (!y) return ''; const x = new Date(Date.UTC(y, m - 1, d)); return x.getUTCMonth() === m - 1 && x.getUTCDate() === d ? x.toISOString().slice(0, 10) : '';
   }
   const enLima = ms => new Date(ms - 5 * 36e5).toISOString().slice(0, 10);
+  // El monto a veces viene partido («S/» en una línea y «15.00» en la siguiente).
+  const montoDe = (ls, ets) => { for (const e of ets) { const i = ls.findIndex(x => plano(x).replace(/[\s:*]+$/, '') === e || new RegExp('^' + e + '\\s*:?\\s*(s/|us\\$|usd|pen|\\$)').test(plano(x))); if (i >= 0) { const v = montos(ls.slice(i, i + 3).join(' '))[0]; if (v) return v; } } return null; };
+  const montos = s => [...s.matchAll(MONTO)].map(x => ({ mon: /^(S|PEN)/i.test(x[1]) ? 'PEN' : 'USD', monto: numero(x[2]) })).filter(x => x.monto > 0);
   // Devuelve null si no es un gasto. Lo que no reconoce queda vacío, nunca adivinado.
+  // Decide con el asunto, el titular y «Operación realizada», no con el pie: ahí hay frases como «si no realizaste esta operación».
   function interpreta({ b, asunto = '', texto, ms }) {
-    const ls = lineas(texto), todo = plano(asunto + '\n' + texto);
-    if (/\b(rechazad|denegad|no (se )?(pudo|proces|realiz)|extorn|anulad|devoluci)/.test(todo)) return null;
+    const ls = lineas(texto), fin = ls.findIndex(x => /^(por tu seguridad|a continuacion|te recordamos|datos de (la|tu) operacion)/.test(plano(x)));
+    const que = plano([asunto, ...ls.slice(0, fin < 0 ? 6 : fin), campo(ls, ['operacion realizada', 'tipo de operacion'])].join(' \n '));
+    if (/\b(rechazad|denegad|no (se )?(pudo|proces|realiz)|extorn|anulad|devoluci)/.test(que)) return null;
     if (/\b(clave (token|digital|dinamica)|codigo de (verificacion|seguridad)|estado de cuenta)\b/.test(plano(asunto))) return null;
-    if (/\b(te (yapearon|yapeo|enviaron|depositaron)|recibiste)\b/.test(todo)) return null;
-    if (/\b(pago de (tu )?tarjeta|entre (tus|mis) cuentas|transferencia entre cuentas propias)\b/.test(todo)) return null;
-    if (!/\b(consumo|compra|yapeo|yapeaste|pago|pagaste|recarga|retiro|transferencia)/.test(todo)) return null;
-    const et = campo(ls, ['total del consumo', 'monto del consumo', 'monto de yapeo', 'monto yapeado', 'monto total', 'importe total', 'monto', 'importe', 'total']);
-    const uno = s => [...s.matchAll(MONTO)].map(x => ({ mon: /^(S|PEN)/i.test(x[1]) ? 'PEN' : 'USD', monto: numero(x[2]) })).filter(x => x.monto > 0);
-    const e = uno(et), t = uno(texto), dist = new Set(t.map(x => x.mon + x.monto));
-    const v = e[0] || (dist.size === 1 ? t[0] : null); if (!v) return { duda: 'monto' };
+    if (/\b(te (yapearon|yapeo|enviaron|depositaron)|recibiste)\b/.test(que)) return null;
+    if (/\b(pago (de|a) (tu |la )?tarjeta|entre (tus|mis) cuentas|cuentas propias)\b/.test(que)) return null;
+    if (!/\b(consumo|compra|yapeo|yapeaste|pago|pagaste|recarga|retiro|transferencia)/.test(que)) return null;
+    const v = montoDe(ls, ['total del consumo', 'monto del consumo', 'monto transferido', 'monto pagado', 'monto de yapeo', 'monto yapeado', 'monto total', 'importe total', 'monto', 'importe', 'total'])
+      || (t => new Set(t.map(x => x.mon + x.monto)).size === 1 ? t[0] : null)(montos(texto)); if (!v) return { duda: 'monto' };
     const quien = campo(ls, ['empresa', 'comercio', 'establecimiento', 'nombre del beneficiario', 'beneficiario', 'enviado a', 'destinatario', 'servicio']);
     const f = fechaDe(campo(ls, ['fecha y hora de la operacion', 'fecha y hora', 'fecha de la operacion', 'fecha'])) || enLima(ms);
-    const via = b === 'yape' || /\b(yapeo|yapeaste)\b/.test(todo) ? 'yape' : /tarjeta de credito/.test(todo) && !/tarjeta de debito/.test(todo) ? 'credito' : /tarjeta de debito/.test(todo) && !/tarjeta de credito/.test(todo) ? 'cuenta' : '';
-    return { ...v, fecha: f, comercio: quien.slice(0, 80), via, retiro: /\bretiro\b/.test(plano(asunto)) };
+    const cre = /tarjeta de credito/.test(que), deb = /tarjeta de debito/.test(que);
+    const via = b === 'yape' || /\b(yapeo|yapeaste)\b/.test(que) ? 'yape' : cre && !deb ? 'credito' : deb && !cre || /transferencia/.test(que) ? 'cuenta' : '';
+    // Si el destino lleva el mismo nombre del saludo («Hola …»), puede ser plata que pasó a otra cuenta suya: la app debe preguntar.
+    const yo = plano(ls.find(x => /^hola\b/i.test(x)) || '').replace(/^hola/, '').match(/[a-z]{2,}/g) || [], el = plano(quien).match(/[a-z]{2,}/g) || [];
+    const propio = /^plin\b/.test(plano(quien)) || /transferencia|yapeo/.test(que) ? yo.length > 0 && yo.every(x => el.includes(x)) : false;
+    return { ...v, fecha: f, comercio: quien.slice(0, 80), via, propio, retiro: /\bretiro\b/.test(que) };
   }
 
   /* categoría: primero lo que la persona ya eligió para ese comercio; si no, estas reglas */
@@ -117,7 +124,7 @@ window.CORREO = (() => {
     ['educacion', /\b(universidad|pucp|colegio|instituto|udemy|coursera|platzi|libreria|crisol)\b/],
     ['compras', /\b(falabella|ripley|oechsle|saga|amazon|mercado ?libre|sodimac|promart|maestro|zara|h&m|adidas|nike|aliexpress|temu|shein)\b/],
   ];
-  const llave = s => plano(s).replace(/^(izi|niubiz|culqi|pyu|plin|dlc|dl|mdopago|mercadopago)\s*\*\s*/, '').replace(/[^a-z0-9& ]/g, ' ').replace(/\b\d+\b/g, ' ').replace(/\s+/g, ' ').trim();
+  const llave = s => plano(s).replace(/^(izi|niubiz|culqi|pyu|plin|dlc|dl|mdopago|mercadopago)\s*[*-]\s*/, '').replace(/[^a-z0-9& ]/g, ' ').replace(/\b\d+\b/g, ' ').replace(/\s+/g, ' ').trim();
   function categoria(comercio, rows, cats) {
     const k = llave(comercio), hay = id => cats.some(c => c.id === id && c.t === 'gasto' && !c.off); if (!k) return '';
     const antes = rows.filter(r => r.tipo === 'gasto' && hay(r.cat) && llave(r.nota) === k).sort((a, b) => a.fecha < b.fecha ? 1 : -1)[0];
@@ -145,6 +152,8 @@ window.CORREO = (() => {
       const g = { id: 'correo-' + m.id, banco: b.n, ms, tipo: 'gasto', ...x, cat: categoria(x.comercio, rows, cats), med: medio(b.b, x.via, meds) };
       const p = parecido(g, rows); res.push({ ...g, igual: p ? p.id : '' });
     }
+    // El BCP y Yape pueden avisar de la misma operación: el segundo queda marcado como repetido del primero.
+    for (const g of res) if (!g.igual) { const o = res.find(x => x !== g && !x.igual && x.banco !== g.banco && x.mon === g.mon && x.monto === g.monto && Math.abs(x.ms - g.ms) < 6e5); if (o) (g.banco === 'Yape' ? o : g).igual = (g.banco === 'Yape' ? g : o).id; }
     return { avisos: res.sort((a, b) => b.ms - a.ms), sinLeer, cortado: !!pg };
   }
   return { conecta, captura, desconecta, revisa, interpreta, categoria, medio, parecido, conectado: () => !!get('on'), listo: () => !!token() };
