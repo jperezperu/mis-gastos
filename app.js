@@ -76,7 +76,9 @@ const V = {
     const r = of(ym).filter(r => r.tipo === tipo), T = sum(r, tipo), by = {}; r.forEach(x => by[x.cat || x.cn] = (by[x.cat || x.cn] || 0) + cents(x));
     const cs = Object.entries(by).sort((a, b) => b[1] - a[1]), C = 2 * Math.PI * 80; let o = 0;
     const name = id => cat({ cat: id, cn: id });
-    return `<div class="pad">${mes()}<div class="seg" style="margin-top:14px"><button data-t="gasto" aria-pressed="${tipo === 'gasto'}">Gastos</button><button data-t="ingreso" aria-pressed="${tipo === 'ingreso'}">Ingresos</button></div>
+    const I = sum(of(ym), 'ingreso'), out = sum(of(ym), 'gasto'), mal = I > 0 && out > I;
+    const [h, s] = mal ? ['La boa se está comiendo tu plata', `Gastaste ${money(out - I)} más de lo que ganaste.`] : I ? ['Tu cuy come tranquilo', out === I ? 'Gastaste justo lo que ganaste.' : `Te quedan ${money(I - out)} este mes.`] : ['Tu cuy espera su alfalfa', 'Registra tus ingresos del mes para saber cómo vas.'];
+    return `<div class="pad">${mes()}<div class="esc ${mal ? 'mal' : ''}"><b>${h}</b><small>${esc(s)}</small>${mal ? boa() : cuy(I > 0)}</div><div class="seg" style="margin-top:20px"><button data-t="gasto" aria-pressed="${tipo === 'gasto'}">Gastos</button><button data-t="ingreso" aria-pressed="${tipo === 'ingreso'}">Ingresos</button></div>
 <svg class="donut" viewBox="0 0 200 200" role="img" aria-label="${tipo === 'gasto' ? 'Gastos' : 'Ingresos'} por categoría">${T ? cs.map(([id, v]) => { const n = v / T * C, p = o; o += n; return `<circle cx="100" cy="100" r="80" fill="none" stroke="${hue(id)}" stroke-width="18" stroke-dasharray="${Math.max(n - (cs.length > 1 ? 2.5 : 0), .8)} ${C}" stroke-dashoffset="${-p}" transform="rotate(-90 100 100)"><title>${esc(name(id))}: ${esc(money(v))}, ${pct(v, T)}</title></circle>`; }).join('') : '<circle cx="100" cy="100" r="80" fill="none" stroke="var(--line)" stroke-width="18"/>'}<text x="100" y="92" text-anchor="middle" font-size="12">Total</text><text x="100" y="116" text-anchor="middle" font-size="22" font-weight="600">${esc(money(T))}</text></svg>
 ${cs.map(([id, v]) => `<div class="bar"><div class="row"><b><i class="dot" style="background:${hue(id)}"></i>${esc(name(id))}</b><span>${esc(money(v))} · ${pct(v, T)}</span></div><div class="tr"><i style="width:${v / T * 100}%;background:${hue(id)}"></i></div></div>`).join('') || '<p class="mut">Nada registrado este mes.</p>'}</div>`;
   },
@@ -97,7 +99,7 @@ ${bs.map(({ c, l, v }) => `<div class="bar ${v > l ? 'over' : ''}"><div class="r
 ${G.url() && !demo ? `<div class="set row"><div>Tu hoja de Google<small>${S.bad ? `${S.bad} filas no tienen fecha o monto válido y no se cuentan` : 'Aquí se guardan todos tus datos'}</small></div><a href="${G.url()}" target="_blank" rel="noopener">Abrir</a></div>` : ''}
 ${alone ? '' : `<div class="set"><div class="row"><div>Tenerla como app<small>${prompt ? 'Queda con su ícono en tu pantalla de inicio' : ios ? 'En Safari, toca Compartir y luego «Agregar a inicio»' : 'En el menú del navegador, elige «Instalar app» o «Agregar a pantalla de inicio»'}</small></div>${prompt ? '<button class="lnk" data-a="install">Instalar</button>' : ''}</div></div>`}
 <div class="set row"><div>${demo ? 'Estás en el ejemplo' : 'Tu cuenta'}<small>${demo ? 'Nada se guarda' : esc(email)}</small></div><button class="lnk" data-a="out">${demo ? 'Salir del ejemplo' : 'Cerrar sesión'}</button></div>
-<p class="mut" style="padding-top:14px">Versión 3</p>
+<p class="mut" style="padding-top:14px">Versión 4</p>
 <p style="padding-top:16px"><a class="lnk" href="privacidad.html">Privacidad</a></p></div>`,
 };
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
