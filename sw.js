@@ -1,7 +1,7 @@
 // Guarda solo los archivos de la web para que abra sin conexión. Nunca toca datos de Google.
-const C = 'mis-gastos-v13', F = ['./', 'styles.css', 'config.js', 'logos.js', 'minka.js', 'sonidos.js', 'logos/yape.svg', 'logos/efectivo.svg', 'logos/efectivo-fondo.svg', 'google.js', 'app.js', 'figtree.woff2', 'manifest.webmanifest', 'icons/icon-192.png', 'privacidad.html'];
+const C = 'mis-gastos-v14', F = ['./', 'styles.css', 'config.js', 'logos.js', 'minka.js', 'sonidos.js', 'logos/yape.svg', 'logos/efectivo.svg', 'logos/efectivo-fondo.svg', 'google.js', 'metas.js', 'app.js', 'figtree.woff2', 'manifest.webmanifest', 'icons/icon-192.png', 'privacidad.html'];
 // Los dibujos pesan más y casi no cambian: viven aparte y no se vuelven a bajar con cada versión. Si uno cambia, sube el número.
-const A = 'quipu-arte-1', FA = ['nino', 'llama', 'cuy', 'cuye', 'boa', 'boa-llena'].map(n => `arte/${n}.webp`);
+const A = 'quipu-arte-1', FA = ['nino', 'llama', 'cuy', 'cuye', 'boa', 'boa-llena', ...['viaje', 'casa', 'moto', 'cel', 'libros', 'colca', 'banda', 'perro'].map(n => 'meta-' + n)].map(n => `arte/${n}.webp`);
 const arte = async () => { const c = await caches.open(A); for (const f of FA) if (!await c.match(f)) await c.add(new Request(f, { cache: 'reload' })).catch(() => {}); };
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(F.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => (x.startsWith('mis-gastos-') || x.startsWith('quipu-arte-')) && x !== C && x !== A).map(x => caches.delete(x)))).then(() => self.clients.claim())));

@@ -3,7 +3,7 @@
 window.G = (() => {
   const SCOPE = 'https://www.googleapis.com/auth/drive.file';
   const DRIVE = 'https://www.googleapis.com/drive/v3', SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
-  const MOV = 101, CAT = 102, MON = 103, MED = 104, FIJ = 105, TRA = 106;
+  const MOV = 101, CAT = 102, MON = 103, MED = 104, FIJ = 105, TRA = 106, MET = 107;
   const HEAD = {
     [MOV]: ['Fecha', 'Tipo', 'Categoría', 'Monto', 'Moneda', 'Tipo de cambio', 'Total', 'Nota', 'ID', 'ID categoría', 'Medio de pago', 'Cuenta completa', 'Por cobrar', 'Foto', 'Cuotas'],
     [CAT]: ['ID', 'Nombre', 'Tipo', 'Límite mensual', 'Oculta'],
@@ -11,8 +11,9 @@ window.G = (() => {
     [MED]: ['ID', 'Nombre', 'Oculto', 'Día de pago', 'Pagada hasta', 'Día de corte', 'Saldo al empezar', 'Saldo desde', 'Límite', 'Cuenta unida', 'Diseño'],
     [FIJ]: ['ID', 'Nombre', 'Cada', 'Día', 'Mes', 'Monto', 'Moneda', 'Medio de pago', 'Categoría', 'ID categoría', 'Anotado hasta', 'En pausa', 'Cuenta completa', 'Por cobrar', 'Primer registro'],
     [TRA]: ['Fecha', 'Tipo', 'Sale de', 'Entra a', 'Monto', 'Nota', 'ID'],
+    [MET]: ['ID', 'Nombre', 'Imagen', 'Cuánto necesitas', 'Creada'],
   };
-  const NAME = { [MOV]: 'Movimientos', [CAT]: 'Categorías', [MON]: 'Monedas', [MED]: 'Medios de pago', [FIJ]: 'Gastos fijos', [TRA]: 'Entre cuentas' };
+  const NAME = { [MOV]: 'Movimientos', [CAT]: 'Categorías', [MON]: 'Monedas', [MED]: 'Medios de pago', [FIJ]: 'Gastos fijos', [TRA]: 'Entre cuentas', [MET]: 'Metas' };
   const get = k => { try { return JSON.parse(localStorage.getItem('mg:' + k)); } catch { return null; } };
   const put = (k, v) => { try { v == null ? localStorage.removeItem('mg:' + k) : localStorage.setItem('mg:' + k, JSON.stringify(v)); return true; } catch { return false; } };
   const err = (code, msg) => Object.assign(new Error(msg || code), { code });
@@ -64,7 +65,7 @@ window.G = (() => {
   const catRow = c => [c.id, c.n, c.t === 'ingreso' ? 'Ingreso' : 'Gasto', c.lim || '', c.off ? 'Sí' : ''];
   const monRow = (m, i) => [m.c, m.s, i ? m.tc : 1, i ? '' : 'Sí'];
   const medRow = m => [m.id, m.n, m.off ? 'Sí' : '', m.dia || '', m.pag ? serial(m.pag) : '', m.corte || '', m.desde ? m.base : '', m.desde ? serial(m.desde) : '', m.lim || '', m.con || '', m.dis || ''];
-  const TIPO = { pase: 'Entre cuentas', pago: 'Pago de tarjeta', cobro: 'Me pagaron' }, traRow = t => [serial(t.fecha), TIPO[t.k], t.de || '', t.a || '', t.monto, t.nota || '', t.id];
+  const TIPO = { pase: 'Entre cuentas', pago: 'Pago de tarjeta', cobro: 'Me pagaron', meta: 'Meta' }, metRow = m => [m.id, m.n, m.k, m.monto, serial(m.fecha)], traRow = t => [serial(t.fecha), TIPO[t.k], t.de || '', t.a || '', t.monto, t.nota || '', t.id];
   const fijRow = s => [s.id, s.n, s.cada === 'año' ? 'Año' : 'Mes', s.dia, s.cada === 'año' ? s.mes : '', s.monto, s.mon, s.med || '', s.cn, s.cat, serial(s.hasta), s.off ? 'Sí' : '', s.cuenta || '', s.debe || '', s.o || ''];
   let doc = null, tab = {}; // id de la hoja de cálculo y nombre actual de cada pestaña
   const ref = (id, a1) => `'${tab[id].replace(/'/g, "''")}'!${a1}`;
@@ -78,7 +79,7 @@ window.G = (() => {
     doc = f; put('doc:' + email, f);
     const meta = (await api(`${SHEETS}/${doc}?fields=sheets.properties(sheetId,title,gridProperties.columnCount)`)).sheets.map(s => s.properties);
     tab = {}; meta.forEach(p => { if (HEAD[p.sheetId]) tab[p.sheetId] = p.title; });
-    const miss = [MOV, CAT, MON, MED, FIJ, TRA].filter(i => !tab[i]);
+    const miss = [MOV, CAT, MON, MED, FIJ, TRA, MET].filter(i => !tab[i]);
     // «Medios de pago» creció: 3 columnas en la versión 5, 5 hasta la 9 y 11 desde la 10. Suma las que falten al final de las propias.
     // Si la persona agregó columnas suyas a la derecha, se corren sin tocarlas.
     const mw = tab[MED] ? meta.find(p => p.sheetId === MED).gridProperties.columnCount : 0; let short = 0;
@@ -87,7 +88,7 @@ window.G = (() => {
     const mp = meta.find(p => p.sheetId === MOV), mc = mp?.gridProperties.columnCount; let cuo = 0;
     if (tab[MOV] && !miss.includes(MED) && mc >= 14) { const h = (await api(values(ref(MOV, mc > 14 ? 'N1:O1' : 'N1:N1')))).values?.[0] || []; if (h[0] === 'Foto' && h[1] !== 'Cuotas') cuo = mc > 14 ? 2 : 1; }
     if (!miss.length && !short && !cuo) return;
-    if (miss.length < 6 && miss.includes(MOV)) throw err('columns');
+    if (miss.length < 7 && miss.includes(MOV)) throw err('columns');
     const rq = [];
     if (short) rq.push(mw > short ? { insertDimension: { range: { sheetId: MED, dimension: 'COLUMNS', startIndex: short, endIndex: 11 }, inheritFromBefore: false } } : { appendDimension: { sheetId: MED, dimension: 'COLUMNS', length: 11 - short } },
       { updateCells: { start: { sheetId: MED, rowIndex: 0, columnIndex: short }, fields: 'userEnteredValue', rows: [{ values: HEAD[MED].slice(short).map(cell) }] } },
@@ -119,7 +120,7 @@ window.G = (() => {
       rq.push({ addSheet: { properties: { sheetId: i, title, gridProperties: { rowCount: i === MOV ? 1000 : 100, columnCount: HEAD[i].length, frozenRowCount: 1 } } } },
         { updateCells: { start: { sheetId: i, rowIndex: 0, columnIndex: 0 }, fields: 'userEnteredValue', rows: [HEAD[i], ...body].map(r => ({ values: r.map(cell) })) } },
         { repeatCell: { range: { sheetId: i, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true } } }, fields: 'userEnteredFormat.textFormat.bold' } });
-      if (i === FIJ) rq.push(fch(FIJ, 10)); if (i === MED) rq.push(fch(MED, 4), fch(MED, 7)); if (i === TRA) rq.push(fch(TRA, 0));
+      if (i === FIJ) rq.push(fch(FIJ, 10)); if (i === MED) rq.push(fch(MED, 4), fch(MED, 7)); if (i === TRA) rq.push(fch(TRA, 0)); if (i === MET) rq.push(fch(MET, 4));
       if (i === MOV) rq.push(
         { repeatCell: { range: { sheetId: i, startRowIndex: 1, startColumnIndex: 0, endColumnIndex: 1 }, cell: { userEnteredFormat: { numberFormat: { type: 'DATE', pattern: 'dd/mm/yyyy' } } }, fields: 'userEnteredFormat.numberFormat' } },
         { updateDimensionProperties: { range: { sheetId: i, dimension: 'COLUMNS', startIndex: 8, endIndex: 10 }, properties: { hiddenByUser: true }, fields: 'hiddenByUser' } });
@@ -129,16 +130,16 @@ window.G = (() => {
   }
 
   async function load() {
-    const rs = [ref(MOV, 'A1:O'), ref(CAT, 'A1:E'), ref(MON, 'A1:D'), ref(MED, 'A1:K'), ref(FIJ, 'A1:O'), ref(TRA, 'A1:G')].map(r => 'ranges=' + encodeURIComponent(r)).join('&');
+    const rs = [ref(MOV, 'A1:O'), ref(CAT, 'A1:E'), ref(MON, 'A1:D'), ref(MED, 'A1:K'), ref(FIJ, 'A1:O'), ref(TRA, 'A1:G'), ref(MET, 'A1:E')].map(r => 'ranges=' + encodeURIComponent(r)).join('&');
     const v = (await api(`${SHEETS}/${doc}/values:batchGet?${rs}&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER`)).valueRanges.map(x => x.values || []);
-    [MOV, CAT, MON, MED, FIJ, TRA].forEach((id, i) => { if (HEAD[id].some((h, c) => (v[i][0] || [])[c] !== h)) throw err('columns'); });
+    [MOV, CAT, MON, MED, FIJ, TRA, MET].forEach((id, i) => { if (HEAD[id].some((h, c) => (v[i][0] || [])[c] !== h)) throw err('columns'); });
     const n = x => typeof x === 'number' && isFinite(x) ? x : 0, s = x => String(x ?? '').trim();
     const cats = v[1].slice(1).filter(r => s(r[0])).map(r => ({ id: s(r[0]), n: s(r[1]) || 'Sin nombre', t: /^ing/i.test(s(r[2])) ? 'ingreso' : 'gasto', lim: Math.max(0, n(r[3])), off: !!s(r[4]) }));
     let mons = v[2].slice(1).filter(r => s(r[0])).map(r => ({ c: s(r[0]), s: s(r[1]) || s(r[0]), tc: n(r[2]), main: !!s(r[3]) }));
     mons = [...mons.filter(m => m.main).slice(0, 1), ...mons.filter(m => !m.main && m.tc > 0)].map(({ c, s, tc, main }) => ({ c, s, tc: main ? 1 : tc }));
     if (!mons.length) throw err('columns');
     const meds = v[3].slice(1).filter(r => s(r[1])).map((r, i) => ({ id: s(r[0]) || 'fila' + i, n: s(r[1]), off: !!s(r[2]), dia: n(r[3]) >= 1 && n(r[3]) <= 31 ? Math.floor(n(r[3])) : 0, pag: unserial(r[4]), corte: n(r[5]) >= 1 && n(r[5]) <= 31 ? Math.floor(n(r[5])) : 0, base: n(r[6]), desde: unserial(r[7]), lim: Math.max(0, n(r[8])), con: s(r[9]), dis: s(r[10]) }));
-    const vt = new Set, tras = v[5].slice(1).filter(r => s(r[6]) && unserial(r[0]) && n(r[4]) > 0 && !vt.has(s(r[6])) && vt.add(s(r[6]))).map(r => ({ id: s(r[6]), fecha: unserial(r[0]), k: /^pago/i.test(s(r[1])) ? 'pago' : /^me pag/i.test(s(r[1])) ? 'cobro' : 'pase', de: s(r[2]), a: s(r[3]), monto: n(r[4]), nota: s(r[5]) }));
+    const vt = new Set, tras = v[5].slice(1).filter(r => s(r[6]) && unserial(r[0]) && n(r[4]) > 0 && !vt.has(s(r[6])) && vt.add(s(r[6]))).map(r => ({ id: s(r[6]), fecha: unserial(r[0]), k: /^meta/i.test(s(r[1])) ? 'meta' : /^pago/i.test(s(r[1])) ? 'pago' : /^me pag/i.test(s(r[1])) ? 'cobro' : 'pase', de: s(r[2]), a: s(r[3]), monto: n(r[4]), nota: s(r[5]) }));
     const subs = v[4].slice(1).filter(r => s(r[0]) && n(r[5]) >= 0 && unserial(r[10])).map(r => ({ id: s(r[0]), n: s(r[1]) || 'Gasto fijo', cada: /^a/i.test(s(r[2])) ? 'año' : 'mes', dia: Math.min(31, Math.max(1, Math.floor(n(r[3])) || 1)), mes: Math.min(12, Math.max(1, Math.floor(n(r[4])) || +unserial(r[10]).slice(5, 7))), monto: n(r[5]), mon: s(r[6]) || mons[0].c, med: s(r[7]), cn: s(r[8]), cat: s(r[9]), hasta: unserial(r[10]), off: !!s(r[11]), cuenta: n(r[12]), debe: s(r[13]), o: s(r[14]) }));
     let bad = 0; const seen = new Set(), rows = [];
     v[0].slice(1).forEach((r, i) => {
@@ -149,7 +150,8 @@ window.G = (() => {
       const cat = s(r[9]) || cats.find(c => c.t === tipo && c.n.toLowerCase() === s(r[2]).toLowerCase())?.id || '';
       rows.push({ id: id || 'fila' + i, ext: !id, fecha, tipo, cat, cn: s(r[2]), monto, mon, tc: n(r[5]) || mons.find(m => m.c === mon)?.tc || 1, nota: String(r[7] ?? ''), med: s(r[10]), cuenta: n(r[11]), debe: s(r[12]), foto: s(r[13]), cuotas: n(r[14]) >= 2 && n(r[14]) <= 60 ? Math.floor(n(r[14])) : 0 });
     });
-    return { rows, cats, mons, meds, subs, tras, bad };
+    const metas = v[6].slice(1).filter(r => s(r[0]) && n(r[3]) > 0).map(r => ({ id: s(r[0]), n: s(r[1]) || 'Meta', k: s(r[2]) || 'otra', monto: n(r[3]), fecha: unserial(r[4]) || '2026-01-01' }));
+    return { rows, cats, mons, meds, subs, tras, metas, bad };
   }
 
   const row = r => [serial(r.fecha), r.tipo === 'ingreso' ? 'Ingreso' : 'Gasto', r.cn, r.monto, r.mon, r.tc, Math.round(r.monto * r.tc * 100) / 100, r.nota, r.id, r.cat, r.med || '', r.cuenta || '', r.debe || '', r.foto || '', r.cuotas || ''];
@@ -207,7 +209,7 @@ window.G = (() => {
   const setPhoto = async (mov, url) => { const i = await find(mov); await api(values(ref(MOV, `N${i + 1}`), '?valueInputOption=RAW'), { values: [[url]] }, 'PUT'); };
   const photo = url => api(`${DRIVE}/files/${fileId(url)}?alt=media`, null, 'GET', true);
   const trash = (url, trashed) => fileId(url) ? api(`${DRIVE}/files/${fileId(url)}?fields=id`, { trashed }, 'PATCH').catch(() => {}) : null;
-  return { get, put, upload, link, fileId, setPhoto, photo, trash, token, login, capture, open, load, add, addT, removeT, update, remove, saveCats, saveMeds, saveSubs: l => saveList(FIJ, l, fijRow), saveMons: m => saveList(MON, m, monRow),
+  return { get, put, upload, link, fileId, setPhoto, photo, trash, token, login, capture, open, load, add, addT, removeT, update, remove, saveCats, saveMeds, saveSubs: l => saveList(FIJ, l, fijRow), saveMetas: l => saveList(MET, l, metRow), saveMons: m => saveList(MON, m, monRow),
     email: async () => (await api(`${DRIVE}/about?fields=user(emailAddress)`)).user.emailAddress,
     url: () => doc && 'https://docs.google.com/spreadsheets/d/' + doc };
 })();
