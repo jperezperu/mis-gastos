@@ -711,9 +711,13 @@ async function quitT(id, b) {
 }
 /* una cuenta o tarjeta: cuánto hay o cuánto se debe, y sus fechas */
 const fix2 = c => (c / 100).toFixed(2);
+// Al corregir el saldo, los pases y pagos de antes ya están dentro del monto nuevo: salen de la lista, pero siguen en la hoja.
+// Los del mismo día se recuerdan por id en este equipo; sin ese dato, desde el día siguiente se toman como anteriores.
+const tocaA = (t, m) => acct(t.a) === m || acct(t.de) === m, visK = () => 'vis:' + email; let VIS = {}; // VIS: solo para el ejemplo
+const cuentaT = (t, m) => { if (!m.desde || t.fecha > m.desde) return true; if (t.fecha < m.desde) return false; const v = ((demo ? VIS : G.get(visK())) || {})[m.id]; return v?.d === m.desde ? !v.l.includes(t.id) : m.desde === today(); };
 function cuenta(id) {
   const m = S.meds.find(m => m.id === id); if (!m) return; const c = isCard(m), x = saldo(m), v = x == null || x < 0 ? '' : fix2(x); F = { k: 'cuenta', m, v, dis: m.dis || 'platino' };
-  const tr = TR().filter(t => acct(t.a) === m || acct(t.de) === m).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 5), dep = S.meds.some(o => o !== m && !isCard(o) && o.con === m.n), otras = accts().filter(o => o !== m);
+  const tr = TR().filter(t => tocaA(t, m) && cuentaT(t, m)).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 5), dep = S.meds.some(o => o !== m && !isCard(o) && o.con === m.n), otras = accts().filter(o => o !== m);
   const venc = c && m.dia ? nextDue(m) : '', cor = c && m.corte ? corteDe(m, today()) : '';
   const info = !c ? '' : [cor && `Lo que compres hasta el ${day(cor)} entra en este corte${m.dia ? ` y se paga el ${day(pagoDe(m, cor))}` : ''}. Llevas ${money(facturado(m, cor))}.`, x != null && m.lim && `Te quedan ${money(Math.round(m.lim * 100) - x)} disponibles.`].filter(Boolean).join(' ');
   show(`<form novalidate><div class="row"><h2 class="hm">${tag(m.n)}${logo(m.n) ? `<span>${esc(m.n)}</span>` : ''}</h2><button type="button" data-a="close">Cerrar</button></div>${info ? `<p style="margin-top:10px">${esc(info)}</p>` : ''}
@@ -728,8 +732,8 @@ const dia31 = (e, t) => { const v = e.value.trim(), n = v ? +v : 0; if (!Number.
 async function saveCuenta(btn) {
   const m = F.m, c = isCard(m), v = $('#sa').value.trim(), x = {}; if (v !== F.v) { if (!v) Object.assign(x, { base: 0, desde: '' }); else { const n = cash(v); if (!(n >= 0)) return bad('Revisa el monto. Usa dos decimales como máximo.'); Object.assign(x, baseFor(m, Math.round(n * 100))); } }
   if (c) { const corte = dia31($('#cd'), 'corte'), dia = dia31($('#dd'), 'pago'); if (corte === null || dia === null) return; const l = $('#li').value.trim(), lim = l ? cash(l) : 0; if (!(lim >= 0)) return bad('Revisa la línea de crédito.'); Object.assign(x, { corte, dia, lim, pag: !dia ? '' : m.dia === dia ? m.pag : lastDue(dia), dis: F.dis }); }
-  if ($('#co')) x.con = $('#co').value; btn.disabled = true; const go = l => l.map(o => o.id === m.id ? { ...o, ...x } : o);
-  try { if (demo) S.meds = go(S.meds); else await online(d => G.saveMeds(go(d.meds), {})); D.close(); render(); SND.play('listo'); toast('Guardado'); } catch (e) { btn.disabled = false; bad(say(e)); }
+  if ($('#co')) x.con = $('#co').value; btn.disabled = true; const go = l => l.map(o => o.id === m.id ? { ...o, ...x } : o), ya = x.desde ? TR().filter(t => t.fecha === x.desde && tocaA(t, m)).map(t => t.id) : null;
+  try { if (demo) S.meds = go(S.meds); else await online(d => G.saveMeds(go(d.meds), {})); if (ya) { VIS = { ...(demo ? VIS : G.get(visK())), [m.id]: { d: x.desde, l: ya } }; if (!demo) G.put(visK(), VIS); } D.close(); render(); SND.play('listo'); toast('Guardado'); } catch (e) { btn.disabled = false; bad(say(e)); }
 }
 /* pagar la tarjeta: baja la deuda y sale de la cuenta con la que se paga. No es un gasto, porque las compras ya cuentan. */
 function pagar(id, mark) {
@@ -802,7 +806,7 @@ const A = {
   out: () => {
     if (demo) { demo = false; S = null; msg = ''; boot2(); return; }
     const left = waiting() + PH.size; if (left && !A.sure) { A.sure = true; toast(`Tienes ${left} sin enviar a tu hoja y se perderían. Toca otra vez para cerrar sesión.`); return; }
-    A.sure = false; olvidaCo(email); ['relacion:' + email, 'antojos:' + email, 'llama:' + email, 'data:' + email, 'out:' + email, 'outt:' + email, 'token', 'email', 'draft'].forEach(k => G.put(k, null)); [...PH].forEach(id => delPH(id).catch(() => {})); S = null; email = ''; open = false; msg = ''; last = 0; view = 'inicio'; render();
+    A.sure = false; olvidaCo(email); ['relacion:' + email, 'antojos:' + email, visK(), 'llama:' + email, 'data:' + email, 'out:' + email, 'outt:' + email, 'token', 'email', 'draft'].forEach(k => G.put(k, null)); [...PH].forEach(id => delPH(id).catch(() => {})); S = null; email = ''; open = false; msg = ''; last = 0; view = 'inicio'; render();
   },
 };
 // Deslizar a la derecha muestra el tachito.
